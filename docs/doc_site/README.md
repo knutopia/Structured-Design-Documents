@@ -127,7 +127,7 @@ See also: [Service Blueprint Slice example](docs/doc_site/service_blueprint_slic
 - Solid v0.1 SDDT spec bundle
 - Completed initial compile-validate-render pipeline.
 - Completed usable staged SVG renderers for IA / Place Map, UI Contract, Service Blueprint, Scenario Flow, Journey Map and Outcome-Opportunity Map
-- Interactive Guided Addition v1 through `sdd add`
+- Interactive Guided Addition v2 through `sdd add`, including named-diagram creation and additive assignment; v1 library callers remain supported
 = sdd-skill available for LLM use
 - sdd-helper app available to assist agentic skills
 

@@ -672,7 +672,7 @@ function handleForRef(ref: NodeRefV1, newHandle: Handle | undefined): Handle | u
   return ref.kind === "existing_node" ? ref.handle : newHandle;
 }
 
-function verifyProposal(
+export function verifyProposal(
   catalog: GuidanceCatalog,
   snapshot: GuidedDocumentSnapshot,
   proposal: CompletedAdditionProposalV1,
@@ -847,11 +847,13 @@ function diagnosticsFromUnknown(error: unknown): Diagnostic[] | undefined {
   return Array.isArray(diagnostics) ? diagnostics as Diagnostic[] : undefined;
 }
 
-function proposalNodeLabel(proposal: CompletedAdditionProposalV1, ref: NodeRefV1): string {
+type WarningProposal = Pick<CompletedAdditionProposalV1, "proposal_id" | "document_context"> & { addition?: CompletedAdditionProposalV1["addition"] };
+
+function proposalNodeLabel(proposal: WarningProposal, ref: NodeRefV1): string {
   if (ref.kind === "existing_node") return `${ref.node_id}: ${ref.name}`;
-  const node = proposal.addition.kind === "standalone_node"
+  const node = proposal.addition?.kind === "standalone_node"
     ? proposal.addition.node
-    : proposal.addition.new_node;
+    : proposal.addition?.new_node;
   return node ? `${node.node_id}: ${node.name}` : ref.local_node_id;
 }
 
@@ -869,14 +871,15 @@ function warningIdentity(diagnostic: Diagnostic): Record<string, unknown> {
   };
 }
 
-function createWarningReview(
+export function createWarningReview(
   bundle: Bundle,
-  proposal: CompletedAdditionProposalV1,
-  candidate: Readonly<ChangeSetResult>
+  proposal: WarningProposal,
+  candidate: Readonly<ChangeSetResult>,
+  proposalIdentity = proposal.proposal_id
 ): GuidedAdditionWarningReviewV1 | undefined {
   const warnings = sortDiagnostics(candidate.diagnostics.filter((item) => item.severity === "warn"));
   if (warnings.length === 0 || !candidate.resulting_revision) return undefined;
-  const relationship = proposal.addition.kind === "relationship"
+  const relationship = proposal.addition?.kind === "relationship"
     ? proposal.addition.relationship
     : undefined;
   const lines = warnings.map((item) => {
@@ -890,7 +893,7 @@ function createWarningReview(
     return item.message;
   });
   const acceptanceToken = `warning_${createHash("sha256").update(stringifyCanonicalJson({
-    proposal_id: proposal.proposal_id,
+    proposal_id: proposalIdentity,
     document_path: proposal.document_context.path ?? proposal.document_context.document_ref,
     base_revision: proposal.document_context.base_revision,
     bundle_fingerprint: proposal.document_context.bundle_fingerprint,

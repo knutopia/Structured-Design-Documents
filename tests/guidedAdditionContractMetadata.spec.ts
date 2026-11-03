@@ -88,7 +88,12 @@ describe("Guided Addition v1 contract metadata", () => {
       "domain.service.list_diagrams",
       "domain.service.guided_addition.begin",
       "domain.service.guided_addition.advance",
-      "domain.service.addition_proposal.apply"
+      "domain.service.addition_proposal.apply",
+      "domain.service.guided_addition_v2.begin",
+      "domain.service.guided_addition_v2.advance",
+      "domain.service.guided_addition_v2.restore",
+      "domain.service.guided_addition_v2.discard_form_drafts",
+      "domain.service.addition_proposal_v2.apply"
     ]);
     for (const id of createContractIndex().shapes.map((shape) => shape.shape_id)
       .filter((id) => id.includes("guided") || id.includes("addition_proposal"))) {

@@ -16,8 +16,13 @@ SDD v0.2 serves this need: one document can contain several named diagrams of th
 
 The combined view of each type (e.g. "all scenario flows together") remains available and includes unassigned content.
 
-Declare a diagram, then assign individual nodes or relationships with the
-`diagrams` property:
+Run `pnpm sdd add flows.sdd` and choose **Create a named diagram**. Give it a name and type, then save it as an empty draft or add content in later invocations. A draft can be saved after accepting its warning even though it has nothing to render yet.
+
+To populate it, add a new node or relationship and choose the diagram before review, or choose **Add an existing node or relationship to a named diagram**. The same element can belong to several compatible diagrams. Existing assignments are always preserved. A node included through a relationship can also receive its own explicit assignment.
+
+Named filters help you find members while adding content. **Browse the rest of the document** finds nodes outside the selected diagram. Filtering alone does not assign content; review shows the targets you chose. The combined view remains available for unassigned content.
+
+You can also write declarations and memberships directly in source:
 
 ```sdd
 SDD-TEXT 0.2
@@ -82,7 +87,7 @@ pnpm sdd show flows.sdd --diagram DG-001
 # Declared named diagrams, sorted by ID
 pnpm sdd show flows.sdd --diagram all
 
-# Render all named scenario-flow diagrams, but not oher types
+# Render all named scenario-flow diagrams, but not other types
 pnpm sdd show flows.sdd --diagram all --view scenario_flow
 
 # Inspect inventories and inclusion reasons
@@ -99,4 +104,4 @@ Default named paths include the ID, for example `flows.scenario_flow.diagram-DG-
 An empty diagram is a legal draft. Rendering it alone fails without producing an artifact; a named batch skips it with a warning. The batch fails if no artifact is produced or any diagram has an error. Invalid membership does not fall back to a combined view, including with `--force`.
 
 
-The [SDD helper](../sdd-helper/index.md) supports declaration and membership editing, discovery, projection, preview, and undo. Guided addition's diagram type filters keep their existing meaning and do not assign membership.
+The [SDD helper](../sdd-helper/index.md) supports declaration and membership editing, discovery, projection, preview, and undo. `sdd add` offers named-diagram creation and additive assignment. Diagram type filters retain their meaning; assignments are a separate choice. The guided workflow handles one element at a time and does not remove assignments or rename diagrams.

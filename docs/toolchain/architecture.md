@@ -2,14 +2,14 @@
 
 ## Goal
 
-The v0.1 toolchain provides one shared TypeScript engine with four public thin CLI commands:
+The toolchain provides one shared TypeScript engine with four public thin CLI commands:
 
 - `sdd add`
 - `sdd compile`
 - `sdd validate`
 - `sdd show`
 
-The bundle in `bundle/v0.1/` is the source of truth for language behavior. The engine implements generic interpreters for:
+The loaded bundle is the source of truth for language behavior. `bundle/v0.2/` governs current development; `bundle/v0.1/` preserves compatibility. The engine implements generic interpreters for:
 
 - syntax loading and parsing
 - graph compilation and canonicalization
@@ -38,7 +38,7 @@ The staged renderer migration also introduces an internal-only renderer pipeline
 
 Each stage has a narrow responsibility:
 
-- `loadBundle` resolves the v0.1 manifest and loads vocab, syntax, schema, contracts, profiles, views, and the optional authoring artifact, then runs deterministic cross-artifact validation.
+- `loadBundle` resolves the selected manifest and loads vocab, syntax, schema, contracts, profiles, views, and the optional authoring artifact, then runs deterministic cross-artifact validation.
 - `parseSource` interprets `syntax.yaml` and produces a source-spanned parse document.
 - `compileSource` flattens authoring blocks into canonical graph JSON, preserves author-order metadata for renderers, and validates the graph against `core/schema.json`.
 - `validateGraph` executes generic validation rules from contracts plus the selected profile.
@@ -186,7 +186,7 @@ Completed proposals contain canonical nodes and relationships, semantic node org
 
 ### Guided addition proposal execution
 
-`applyAdditionProposalV1(workspace, bundle, args)` is the only guided write-side adapter. It consumes `CompletedAdditionProposalV1` directly, requires a file-backed normalized path, verifies revision and bundle fingerprint, rebuilds the snapshot/catalog, and revalidates proposal identity, exact node references, endpoint triples, fields, route intent, semantic organization, and material effects. Expected stale or invalid proposals return a rejected `sdd-addition-proposal-result`; they do not invoke mutation execution.
+`applyAdditionProposalV1(workspace, bundle, args)` retains the v1 guided write-side contract. It consumes `CompletedAdditionProposalV1` directly, requires a file-backed normalized path, verifies revision and bundle fingerprint, rebuilds the snapshot/catalog, and revalidates proposal identity, exact node references, endpoint triples, fields, route intent, semantic organization, and material effects. Expected stale or invalid proposals return a rejected `sdd-addition-proposal-result`; they do not invoke mutation execution.
 
 Accepted semantic organization translates privately into shared node insertion and subtree-preserving movement operations. Relationship operations omit low-level placement so the shared mutation engine applies `edge_in_source_body`; explicit low-level placement remains available only to other mutation callers. Proposal-local nodes and relationships receive temporary handles and deterministic `node_1`/`edge_1` result mappings. The executor emits no SDD source and performs no direct persistence.
 
@@ -198,7 +198,7 @@ The existing `sdd-helper apply` request contract still recognizes `reparent_node
 
 ### Interactive guided addition CLI
 
-`sdd add <document_path> [--node <node_id>] [--bundle <manifest>]` is the human presentation adapter over Guided Addition v1. It discovers the repository root, normalizes the document path, loads the bundle, and creates one snapshot from either the existing source or a bundle-derived new-document bootstrap. A new snapshot carries `document_precondition: "must_not_exist"` through caller-carried state and the completed proposal. Existing snapshots omit that field and remain revision-bound as before. The CLI also resolves an optional exact starting-node anchor. Without `--node`, an existing document offers standalone-node or relationship addition and the starting-node browser. A new document begins directly at standalone node-type selection and automatically treats its first node as the only top-level node. Diagram selection, change, and clearing happen inside applicable guided browse pages; `sdd add` has no `--view` option.
+`sdd add <document_path> [--node <node_id>] [--bundle <manifest>]` is the human presentation adapter over Guided Addition v2. It discovers the repository root, normalizes the path, loads the selected bundle, and creates a revision-bound snapshot from existing source or a new-document bootstrap. A new snapshot carries `document_precondition: "must_not_exist"` into the proposal; no file is created during guidance. The optional exact node anchor skips starting-node browsing. Named-capable bundles offer diagram creation and assignment of existing content alongside ordinary addition. Bundles without named support retain ordinary addition. Diagram selections happen inside guided browse pages; `sdd add` has no `--view` or `--diagram` option.
 
 The CLI generically renders API-supplied titles, lines, prompts, choices, descriptions, chosen-value text, confirmations, forms, proposal reviews, and warnings. It returns the exact action attached to a choice and sends the completed proposal unchanged to the executor. It does not inspect bundle contracts or views, build semantic choices, translate proposals, construct SDD source, or invoke low-level mutations.
 
@@ -206,13 +206,85 @@ The client owns one ordinary `Save` or `Cancel` decision. Cancel performs no pro
 
 Production prompting uses `readline/promises` behind an injected prompt interface. Planner, snapshot, workspace, proposal-executor, and prompt dependencies are injected through the CLI dependency surface so deterministic tests can verify transcripts, Save/Cancel call counts, and proposal identity without moving semantics into terminal code.
 
+### Named-aware Guided Addition v2
+
+`createGuidedDocumentSnapshotV2(bundle, input)` retains the full v1 snapshot as
+`base` and adds capability, named inventories, explicit node memberships, exact
+relationship fields, source lines, and authoring handles. Its new-document
+counterpart is `createNewGuidedDocumentSnapshotV2(...)`. The snapshot uses
+`resolveDocumentDiagrams` for membership and inclusion reasons before render
+filtering. It maps each compiled relationship to its inspected source span and
+checks semantic identity and a one-to-one correspondence. A mapping failure
+produces `guided_addition.occurrence_mapping_failed`; endpoint triples and array
+positions never select an occurrence. Compilation and inspection use the same
+normalized source, including CRLF input.
+
+`createGuidedAdditionRuntimeV2(bundle)` composes the v1 ordinary route engine.
+V2 owns the additional entry, selector, assignment, reuse, and review behavior;
+it does not copy the ordinary planner. The independent `workflow_version: "2.0"`
+and `proposal_version: "2.0"` do not change SDD language versions. Existing v1
+requests, filter meanings, and proposal identities remain supported.
+
+V2 selectors distinguish all types, a view ID, and an authored diagram ID.
+Member-only versus whole-document browsing retains the visible named context.
+The relationship-first combination and endpoint pickers share a context;
+starting-node and other route contexts remain separate. Suggestions derive from
+currently selected named contexts and remain distinct from confirmed targets.
+The shared runtime owns candidate eligibility, typed actions, explanations,
+value labels, and review. The CLI renders them and returns the supplied actions.
+The runtime also supplies a generic disclosure-prompt hint and
+`discardFormDrafts(action)` for presentation-cache invalidation. The CLI follows
+these instructions without classifying semantic branches.
+`runtime.restore(snapshot, previousResult, currentState)` recomputes a previous
+page for Back navigation and carries explicit assignment choices through content
+correction. Incompatible choices require another assignment decision. The client
+stores navigation history without calculating membership or eligibility.
+
+`applyAdditionProposalV2(workspace, bundle, args)` verifies the outer proposal
+identity, document/bundle preconditions, embedded ordinary proposal where
+applicable, exact references, and assignment targets. It shares v1 semantic
+verification/translation and the source-preserving mutation executor. Ordinary
+addition, declaration creation, and existing-element assignment are distinct
+intents. The dedicated assignment channel owns the reserved membership property;
+raw v2 form fields cannot supply it.
+
+Membership writes union the existing explicit set with requested targets using
+the loaded descriptor's delimiter and deterministic set serialization. Existing
+assignment uses only property edits on the chosen handle and never moves nodes.
+New relationship assignment does not write redundant endpoint memberships. An
+optional independent new-node assignment is separate. Already satisfied
+assignment returns a no-change result before mutation or journaling and preserves
+source bytes. All changed operations form one candidate; rejected candidates
+write nothing and return no created-target handles. Warning consent is bound to
+the v2 proposal, candidate revision, bundle, and exact warning set.
+
+Shared `src/diagrams/membership.ts` owns reference interpretation and node/edge
+eligibility; both the resolver and guided authoring consume it. Eligibility
+follows named enablement, primary node/relationship selectors, and literal
+endpoint contracts. Supporting display roles cannot authorize assignment.
+Required node fields are always staged initially, even when bundle metadata
+marks them advanced. The canonical declaration's type is primary in
+`bundle/v0.2/core/authoring.yaml`.
+
+The additive workflow handles one semantic addition or one existing element
+per invocation, with multiple compatible target diagrams. It introduces no
+membership removal, bulk operation, diagram lifecycle editing, persistent
+working-diagram preference, preview UI, or helper/MCP command.
+
 ### Guided domain contract metadata
 
-The shared contract index exposes three library-visible `domain_service` subjects after the unchanged helper subjects:
+The shared contract index retains these v1 library-visible `domain_service` subjects after the unchanged helper subjects:
 
 - `domain.service.guided_addition.begin`
 - `domain.service.guided_addition.advance`
 - `domain.service.addition_proposal.apply`
+
+Separate v2 subjects are `domain.service.guided_addition_v2.begin`,
+`domain.service.guided_addition_v2.advance`,
+`domain.service.guided_addition_v2.restore`,
+`domain.service.guided_addition_v2.discard_form_drafts`, and
+`domain.service.addition_proposal_v2.apply`. Their independent v2 shape IDs do not
+relabel the retained v1 shapes.
 
 Their JSON Schema 2020-12 descriptors cover the guided snapshot, public begin request, caller-carried state, action/result unions, completed proposal, apply arguments/result, and complete begin/advance call envelopes. The metadata describes the existing TypeScript domain API; it does not create a transport, helper command, MCP tool, or alternate executor.
 

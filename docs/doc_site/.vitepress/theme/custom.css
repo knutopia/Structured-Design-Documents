@@ -78,4 +78,8 @@
   --vp-c-indigo-soft: rgba(100, 108, 255, 0.16);
 */
 
+/* Let the tagline use the full hero width when no image shares the space. */
+.VPHome .VPHero.VPHomeHero:not(.has-image) .tagline {
+  max-width: none;
+}
 }

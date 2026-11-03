@@ -1,3 +1,4 @@
+import { edgeMembershipEligibility, interpretMembershipReferences, nodeMembershipEligibility } from "./membership.js";
 import type { Bundle, ViewSpec } from "../bundle/types.js";
 import { getCompiledEdgeSourceSpan, getCompiledNodeSourceSpan, getGraphSourcePath, type CompiledEdge, type CompiledGraph, type CompiledNode } from "../compiler/types.js";
 import { sortDiagnostics } from "../diagnostics/types.js";
@@ -70,27 +71,24 @@ export function resolveDocumentDiagrams(graph: CompiledGraph, bundle: Bundle): D
     values.add(reason);
     map.set(node.id, values);
   };
-  const idPattern = new RegExp(`^(?:${bundle.syntax.lexical.id_pattern})$`);
   const readReferences = (raw: string | undefined, contentIds: string[], span?: SourceSpan): DiagramInventory[] => {
     if (raw === undefined) return [];
     if (typeof raw !== "string") {
       add("invalid_reference", `Property '${descriptor.membership_property}' must contain a string reference list`, contentIds, span);
       return [];
     }
-    const refs = raw.split(descriptor.references.delimiter).map((reference) => descriptor.references.trim ? reference.trim() : reference);
+    const refs = interpretMembershipReferences(raw, bundle);
     const diagnosticStart = diagnostics.length;
-    const seen = new Set<string>();
     const selected: DiagramInventory[] = [];
-    for (const reference of refs) {
-      if (!reference || !idPattern.test(reference)) {
+    for (const { reference, reason } of refs) {
+      if (reason === "invalid") {
         add("invalid_reference", `Invalid '${descriptor.membership_property}' reference '${reference}' on '${contentIds.join(" ")}'`, contentIds, span);
         continue;
       }
-      if (seen.has(reference)) {
+      if (reason === "repeated") {
         add("repeated_reference", `Repeated '${descriptor.membership_property}' reference '${reference}' is resolved once`, [...contentIds, reference], span, descriptor.references.repeated);
         continue;
       }
-      seen.add(reference);
       const target = nodesById.get(reference);
       const diagram = diagramsById.get(reference);
       if (!target || !diagram) {
@@ -108,7 +106,7 @@ export function resolveDocumentDiagrams(graph: CompiledGraph, bundle: Bundle): D
     for (const diagram of readReferences(node.props[descriptor.membership_property], [node.id], getCompiledNodeSourceSpan(node))) {
       const view = diagram.viewId ? views.get(diagram.viewId) : undefined;
       if (!view) continue;
-      if (!view.projection.include_node_types.includes(node.type)) {
+      if (!nodeMembershipEligibility(node, view, bundle).eligible) {
         diagram.diagnostics.push(add("incompatible_node", `Node '${node.id}' (${node.type}) is ineligible for '${diagram.diagramId}' (${view.id})`, [node.id, diagram.diagramId], getCompiledNodeSourceSpan(node)));
       } else include(diagram, node, "explicit_node");
     }
@@ -119,10 +117,7 @@ export function resolveDocumentDiagrams(graph: CompiledGraph, bundle: Bundle): D
       if (!view) continue;
       const from = nodesById.get(edge.from);
       const to = nodesById.get(edge.to);
-      const contract = bundle.contracts.relationships.find((relationship) => relationship.type === edge.type);
-      const validPair = from && to && contract?.allowed_endpoints.some((pair) => pair.from === from.type && pair.to === to.type);
-      if (!from || !to || !validPair || !view.projection.include_edge_types.includes(edge.type)
-        || !view.projection.include_node_types.includes(from.type) || !view.projection.include_node_types.includes(to.type)) {
+      if (!edgeMembershipEligibility(edge, from, to, view, bundle).eligible || !from || !to) {
         diagram.diagnostics.push(add("incompatible_edge", `Edge '${edge.from} ${edge.type} ${edge.to}' is ineligible for '${diagram.diagramId}' (${view.id})`, [edge.from, edge.to, diagram.diagramId], getCompiledEdgeSourceSpan(edge)));
       } else {
         diagram.edges.push(edge);

@@ -1,0 +1,27 @@
+SDD-TEXT 0.2
+
+Diagram DG-012 "Normal checkout"
+  diagram_type=scenario_flow
+END
+
+Diagram DG-013 "Payment recovery"
+  diagram_type=scenario_flow
+END
+
+Diagram DG-014 "Empty draft"
+  diagram_type=scenario_flow
+END
+
+ScenarioStep S-003 "Standalone help"
+END
+
+ScenarioStep S-001 "Continue"
+  kind=decision
+  diagrams=DG-013
+  PRECEDES S-002 {approved} diagrams=DG-012
+  PRECEDES S-002 {retry} diagrams=DG-013
+  PRECEDES S-002 {approved}
+END
+
+ScenarioStep S-002 "Payment"
+END

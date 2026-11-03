@@ -1151,8 +1151,8 @@ export function collectBundleDiagnostics(bundle: Bundle): Diagnostic[] {
       }
       if (descriptor.required !== undefined && typeof descriptor.required !== "boolean") add("bundle.authoring.invalid_required_field", `Authoring required flag for '${nodeType}.${descriptor.property}' must be boolean`);
     }
-    if (form.properties.some((descriptor) => descriptor.source !== "property" || descriptor.prominence !== "advanced")) {
-      add("bundle.authoring.advanced_field_shape", `Authoring fields for '${nodeType}' must be advanced property fields`);
+    if (form.properties.some((descriptor) => descriptor.source !== "property" || !["primary", "advanced"].includes(descriptor.prominence))) {
+      add("bundle.authoring.advanced_field_shape", `Authoring fields for '${nodeType}' must be property fields with valid prominence`);
     }
     const expected = [...(knownProperties.get(nodeType) ?? [])].filter((property) => !commonProperties.has(property));
     const actual = form.properties.map((descriptor) => descriptor.property ?? "");

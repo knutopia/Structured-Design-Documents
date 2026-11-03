@@ -1,0 +1,93 @@
+Choose a connection direction
+  1. Outgoing: S-001 connects to another node [choose by relationship type]
+  2. Outgoing: S-001 connects to another node [choose by existing destination node]
+  3. Incoming: another node connects to S-001 [choose by relationship type]
+  4. Incoming: another node connects to S-001 [choose by existing origin node]
+  5. Add Continue (S-001) to a named diagram
+Chosen: Outgoing: S-001 connects to another node [choose by relationship type]
+
+Choose a relationship type
+  1. [Filter relationships by diagram type: All diagram types]
+  2. S-001 PRECEDES ScenarioStep — Temporal ordering in scenario, process, or state sequence.
+  3. S-001 REALIZED_BY Place — Step is realized by product structure, UI state, or service delivery process.
+  4. S-001 REALIZED_BY ViewState — Step is realized by product structure, UI state, or service delivery process.
+  5. S-001 REALIZED_BY Process — Step is realized by product structure, UI state, or service delivery process.
+Chosen: [Filter relationships by diagram type: All diagram types]
+
+Chosen: Change filter
+
+Choose a diagram filter
+A filter changes the choices shown; it does not assign content.
+  1. All diagram types
+  2. Outcome-Opportunity Map — Includes Outcome, Metric, Opportunity, and Initiative nodes.
+  3. Journey Map — Includes Stage and JourneyStep nodes.
+  4. Service Blueprint — Includes BlueprintStep, Process, SystemAction, DataEntity, and Policy nodes.
+  5. IA Place Map — Includes Area and Place nodes.
+  6. Scenario Flow — Includes ScenarioStep, Place, and ViewState nodes.
+  7. UI Contracts — Includes Place, ViewState, Component, State, Event, DataEntity, and SystemAction nodes.
+  8. Normal checkout — DG-012 — Scenario Flow (2 nodes, 1 relationships)
+  9. Payment recovery — DG-013 — Scenario Flow (2 nodes, 1 relationships)
+  10. Empty draft — DG-014 — Scenario Flow (0 nodes, 0 relationships)
+Chosen: Normal checkout — DG-012 — Scenario Flow (2 nodes, 1 relationships)
+
+Choose a relationship type
+Diagram: Normal checkout (DG-012) — Scenario Flow — 2 nodes, 1 relationships
+  1. Change diagram filter (Normal checkout)
+  2. S-001 PRECEDES ScenarioStep — Temporal ordering in scenario, process, or state sequence.
+  3. S-001 REALIZED_BY Place — Step is realized by product structure, UI state, or service delivery process.
+  4. S-001 REALIZED_BY ViewState — Step is realized by product structure, UI state, or service delivery process.
+  5. S-001 REALIZED_BY Process — Cross-diagram connection — cannot be assigned: the diagram type does not include an endpoint or node type as primary content
+Chosen: S-001 PRECEDES ScenarioStep — Temporal ordering in scenario, process, or state sequence.
+
+Choose destination for S-001 PRECEDES ScenarioStep
+Diagram: Normal checkout (DG-012) — Scenario Flow — 2 nodes, 1 relationships
+  1. Change diagram filter
+  2. S-002: Payment (ScenarioStep) — 3 matching relationships already exist
+  3. Create a new ScenarioStep
+  4. Browse the rest of the document
+Chosen: Browse the rest of the document
+
+Choose destination for S-001 PRECEDES ScenarioStep
+Diagram: Normal checkout (DG-012) — Scenario Flow — 2 nodes, 1 relationships
+  1. Change diagram filter
+  2. S-003: Standalone help (ScenarioStep) — not in this diagram
+  3. S-002: Payment (ScenarioStep) — 3 matching relationships already exist
+  4. Create a new ScenarioStep
+  5. Show this diagram's nodes
+Chosen: S-003: Standalone help (ScenarioStep) — not in this diagram
+
+Add optional details to this PRECEDES relationship?
+  1. Yes
+  2. No
+Chosen: No
+
+Chosen: No additional relationship details
+
+Assign this addition to diagrams
+  1. Add to Normal checkout (DG-012)
+  2. Choose diagrams
+  3. Leave unassigned
+Chosen: Add to Normal checkout (DG-012)
+
+Review proposed addition
+  Add relationship: S-001: Continue PRECEDES S-003: Standalone help
+  Leave both existing nodes where they are
+  Assign relationship to Normal checkout (DG-012).
+  Normal checkout (DG-012) will also include Standalone help (S-003) as a relationship endpoint.
+
+Save these changes?
+  1. Save
+  2. Cancel
+  3. Go back
+Chosen: Save
+
+Warning
+  Diagram 'DG-014' has no members
+  Duplicate edge detected for 'S-001 PRECEDES S-002'
+
+Save anyway?
+  1. Save anyway
+  2. Go back
+Chosen: Save anyway
+
+Saved add-filtered.sdd.

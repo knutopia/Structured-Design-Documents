@@ -59,7 +59,7 @@ node_forms:
         - source: property
           property: diagram_type
           required: true
-          prominence: advanced
+          prominence: primary
           label: Diagram type
           choices_from: { artifact: views, selector: "views.*.id", where: { selector: projection.named_diagrams.enabled, equals: true } }
     Outcome:

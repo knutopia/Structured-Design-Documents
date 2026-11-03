@@ -1,0 +1,54 @@
+What would you like to add?
+  1. Add a standalone node
+  2. Add a relationship
+  3. Create a named diagram
+  4. Add an existing node or relationship to a named diagram
+Chosen: Add an existing node or relationship to a named diagram
+
+Choose a named diagram
+  1. Normal checkout — DG-012 — Scenario Flow
+  2. Payment recovery — DG-013 — Scenario Flow
+  3. Empty draft — DG-014 — Scenario Flow
+Chosen: Normal checkout — DG-012 — Scenario Flow
+
+What would you like to assign?
+Diagram: Normal checkout (DG-012)
+  1. Node
+  2. Relationship
+Chosen: Relationship
+
+Choose a relationship to add
+Diagram: Normal checkout (DG-012)
+  1. Continue (S-001) PRECEDES Payment (S-002) — condition: approved — line 21 — explicitly assigned
+  2. Continue (S-001) PRECEDES Payment (S-002) — condition: retry — line 22
+  3. Continue (S-001) PRECEDES Payment (S-002) — condition: approved — line 23
+Chosen: Continue (S-001) PRECEDES Payment (S-002) — condition: retry — line 22
+
+Choose diagram assignments
+Select additional diagrams, then choose Done. Existing assignments will be kept.
+Already assigned and kept: Payment recovery (DG-013).
+  1. [x] Normal checkout (DG-012)
+  2. [ ] Empty draft (DG-014)
+  3. Done
+Chosen: Done
+
+Review proposed assignment
+  Add Continue (S-001) PRECEDES Payment (S-002) (line 22) to Normal checkout (DG-012).
+  Keep existing assignments: Payment recovery (DG-013).
+
+Save these changes?
+  1. Save
+  2. Cancel
+  3. Go back
+Chosen: Save
+
+Warning
+  Diagram 'DG-014' has no members
+  Duplicate edge detected for 'S-001 PRECEDES S-002'
+
+Save anyway?
+  1. Save anyway
+  2. Go back
+Chosen: Save anyway
+
+Saved assign-exact.sdd.

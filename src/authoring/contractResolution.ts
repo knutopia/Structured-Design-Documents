@@ -52,6 +52,12 @@ function resolveAllowedValues(
       }));
 
     case "views_yaml":
+      if (binding.bundle_source.selector === "views.named_enabled") {
+        return bundle.contracts.diagram_membership
+          ? bundle.views.views.filter((view) => view.projection.named_diagrams?.enabled)
+            .map((view) => ({ value: view.id, label: view.name }))
+          : [];
+      }
       expectSelector(binding, "views");
       return bundle.views.views.map((view) => ({
         value: view.id,
@@ -111,6 +117,30 @@ export function getBundleResolvedContractSubjectDetail(
     detail.authoring_format_card = createApplyFormatCard(bundle);
   }
   const membership = bundle.contracts?.diagram_membership;
+  if (
+    subjectId === "domain.service.guided_addition_v2.begin" ||
+    subjectId === "domain.service.guided_addition_v2.advance" ||
+    subjectId === "domain.service.guided_addition_v2.restore" ||
+    subjectId === "domain.service.addition_proposal_v2.apply"
+  ) {
+    const capability = {
+      supported: !!membership,
+      enabled_view_ids: membership
+        ? bundle.views.views.filter((view) => view.projection.named_diagrams?.enabled).map((view) => view.id)
+        : [],
+      ...(membership ? {
+        declaration_type: membership.declaration_type,
+        type_property: membership.type_property,
+        membership_property: membership.membership_property,
+        delimiter: membership.references.delimiter
+      } : {})
+    };
+    detail.constraints = detail.constraints.map((constraint) => ({
+      ...constraint,
+      parameters: { ...constraint.parameters, capability }
+    }));
+  }
+
   if (membership && detail.authoring_format_card) {
     detail.authoring_format_card.lines.push(
       `Named metadata declarations use ${membership.declaration_type}; required ${membership.type_property} selects an enabled bundle view.`,

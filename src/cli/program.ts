@@ -7,6 +7,9 @@ import {
   type Option
 } from "commander";
 import { applyAdditionProposalV1 } from "../authoring/additionProposalsV1.js";
+import { applyAdditionProposalV2 } from "../authoring/additionProposalsV2.js";
+import { createGuidedAdditionRuntimeV2 } from "../authoring/guidedAddition/v2/planner.js";
+import { createGuidedDocumentSnapshotV2, createNewGuidedDocumentSnapshotV2 } from "../authoring/guidedAddition/v2/snapshot.js";
 import { createGuidedAdditionRuntimeV1 } from "../authoring/guidedAddition/v1/planner.js";
 import {
   createGuidedDocumentSnapshot,
@@ -272,6 +275,10 @@ function createDefaultDeps(): CliDeps {
     createNewGuidedDocumentSnapshot,
     createGuidedAdditionRuntimeV1,
     applyAdditionProposalV1,
+    applyAdditionProposalV2,
+    createGuidedAdditionRuntimeV2,
+    createGuidedDocumentSnapshotV2,
+    createNewGuidedDocumentSnapshotV2,
     createGuidedPrompt: createReadlineGuidedPrompt,
     defaultsConfig: createDefaultsConfigRuntime(),
     compileSource,
@@ -295,7 +302,8 @@ function createDefaultDeps(): CliDeps {
 function withDefaults(overrides: Partial<CliDeps> = {}): CliDeps {
   return {
     ...createDefaultDeps(),
-    ...overrides
+    ...overrides,
+    ...((overrides.createGuidedAdditionRuntimeV1 || overrides.applyAdditionProposalV1) && !overrides.createGuidedAdditionRuntimeV2 && !overrides.applyAdditionProposalV2 ? { createGuidedAdditionRuntimeV2: undefined } : {})
   };
 }
 
@@ -1372,8 +1380,8 @@ export function createProgram(overrides: Partial<CliDeps> = {}): Command {
 
   program
     .command("add")
-    .summary("Interactively add a node or relationship")
-    .description("Guide a semantic addition, review a dry run, and Save or Cancel without constructing source text in the CLI.")
+    .summary("Add content and named diagram assignments interactively")
+    .description("Create nodes, relationships or named diagrams, or add existing content to diagrams. Review changes before Save or Cancel.")
     .argument("<document_path>", "repo-owned .sdd path (created on Save if absent)")
     .option("--node <node_id>", "exact anchor node id")
     .option("--bundle <manifest>", BUNDLE_OPTION_DESCRIPTION)

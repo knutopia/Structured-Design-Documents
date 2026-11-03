@@ -1,0 +1,40 @@
+Creating new file create-draft.sdd.
+
+What would you like to add?
+  1. Add a standalone node
+  2. Create a named diagram
+Chosen: Create a named diagram
+
+Diagram ID: DG-001
+Name: Checkout
+Description: 
+Diagram type
+  1. Outcome-Opportunity Map
+  2. Journey Map
+  3. Service Blueprint
+  4. IA Place Map
+  5. Scenario Flow
+  6. UI Contracts
+Chosen: Scenario Flow
+
+Review named diagram
+  Add Diagram DG-001: Checkout
+  Place DG-001 as the only top-level node
+  Diagram type: Scenario Flow (scenario_flow)
+  This diagram has no members yet.
+
+Save these changes?
+  1. Save
+  2. Cancel
+  3. Go back
+Chosen: Save
+
+Warning
+  Diagram 'DG-001' has no members
+
+Save anyway?
+  1. Save anyway
+  2. Go back
+Chosen: Save anyway
+
+Saved create-draft.sdd.

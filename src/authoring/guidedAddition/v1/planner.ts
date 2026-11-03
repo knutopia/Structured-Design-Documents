@@ -201,6 +201,12 @@ class GuidedAdditionPlannerV1 implements GuidedAdditionRuntimeV1 {
     return this.#result(snapshot, state);
   }
 
+  /** Internal composition seam for versioned workflows; it does not change state. */
+  render(snapshot: GuidedDocumentSnapshot, state: GuidedAdditionStateV1): GuidedAdditionResultV1 {
+    this.#assertCurrent(snapshot, state);
+    return this.#result(snapshot, state);
+  }
+
   #assertSnapshot(snapshot: GuidedDocumentSnapshot): void {
     if (snapshot.bundle_fingerprint !== this.#catalog.bundle_fingerprint) {
       reject(snapshot, undefined, "guided_addition.state_stale", "Snapshot bundle fingerprint does not match the v1 runtime");
@@ -521,7 +527,7 @@ class GuidedAdditionPlannerV1 implements GuidedAdditionRuntimeV1 {
     const record = this.#catalog.getNodeType(nodeType)!;
     const suggested = suggestNodeId(snapshot, record);
     return createNodeFieldDefinitions(this.#catalog, record, this.#catalog.default_display_profile_id)
-      .filter((field) => field.prominence === (group === "primary" ? "primary" : "advanced"))
+      .filter((field) => group === "primary" ? field.required || field.prominence === "primary" : !field.required && field.prominence === "advanced")
       .map((field) => {
         const label = field.label ?? field.property ?? field.source;
         return {
@@ -1307,5 +1313,9 @@ class GuidedAdditionPlannerV1 implements GuidedAdditionRuntimeV1 {
 }
 
 export function createGuidedAdditionRuntimeV1(bundle: Bundle): GuidedAdditionRuntimeV1 {
+  return new GuidedAdditionPlannerV1(createGuidanceCatalog(bundle));
+}
+
+export function createGuidedAdditionEngineV1(bundle: Bundle): GuidedAdditionRuntimeV1 & { render(snapshot: GuidedDocumentSnapshot, state: GuidedAdditionStateV1): GuidedAdditionResultV1 } {
   return new GuidedAdditionPlannerV1(createGuidanceCatalog(bundle));
 }

@@ -29,10 +29,19 @@ z
 -a style that shows node type for all nodes
 -a way to clearly differentiate soft-hierarchy vs true-peer for sibling node rendering
 
+## Tue 11-03
+
+- Named diagrams in sdd-add
+
+## Fri 10-23
+
+- Full-width tagline css
+
 ## Tue 10-20
 
 - Design-judgement skill
 - Skill edits by Astra
+- New skill-based AEB analysis
 
 ## Mon 10-19
 
