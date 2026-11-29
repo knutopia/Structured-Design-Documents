@@ -29,6 +29,15 @@ z
 -a style that shows node type for all nodes
 -a way to clearly differentiate soft-hierarchy vs true-peer for sibling node rendering
 
+## Sun 11-29
+
+- Cleaned up aeb help center files
+- Edited AGENTS.md for tool use
+
+## Fri 11-27
+
+- Security scan (not in repo)
+
 ## Tue 11-03
 
 - Named diagrams in sdd-add

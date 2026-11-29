@@ -77,7 +77,9 @@ Much project documentation exists in the documentation website of the project at
 
 When updating documentation, treat the website as user-facing amd human-readable. Restrict technical detail to what is necessary to understand a feature. Resist the temptation to dump contract- and state details in the website. Technical structure belongs into README files and topic-specific documentation folders outside the website.
 
-## CLI Defaults
+## CLI Use & Defaults
+
+When the user refers to an SDD command that you do not recognize, check the project CLI first by running TMPDIR=/tmp pnpm sdd --help from the repo root. Treat names like sdd-add as possible subcommand shorthand and verify with TMPDIR=/tmp pnpm sdd add --help.
 
 The CLI now uses the bundle's `simple` validation-profile fallback and `compact` render-detail fallback, with one user-global preference scope and per-invocation overrides. Validation profiles govern validation only; bundle-owned render detail governs renderer display policy and artifact identity.
 
