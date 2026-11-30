@@ -36,7 +36,8 @@ describe("v2 diagram creation", () => {
     if (result.kind === "sdd-guided-addition-complete") {
       expect(result.proposal.intent.kind).toBe("create_diagram");
       expect(result.review.lines.join(" ")).toContain("no members yet");
-      expect(result.review.lines.join(" ")).toContain(type);
+      expect(result.review.lines.filter((line) => line.startsWith("Diagram type:")))
+        .toEqual([`Diagram type: ${bundle.views.views.find(view => view.id === type)?.name} (${type})`]);
     }
   });
 });

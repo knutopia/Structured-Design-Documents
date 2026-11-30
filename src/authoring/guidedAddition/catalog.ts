@@ -1,3 +1,5 @@
+import { createParserSyntaxRuntime, guardTextIssue } from "../../parser/syntaxRuntime.js";
+import type { SyntaxAtomDefinition, SyntaxSequenceItem } from "../../bundle/types.js";
 import { computeBundleFingerprint, type BundleFingerprint } from "../../bundle/fingerprint.js";
 import { resolveBundleFieldReference } from "../../bundle/bundleReferences.js";
 import {
@@ -119,6 +121,7 @@ export class GuidanceCatalog {
   readonly kind = "sdd-guidance-catalog" as const;
   readonly bundle_fingerprint: BundleFingerprint;
   readonly syntax: GuidanceSyntaxMetadata;
+  readonly #guardAtom?: SyntaxAtomDefinition;
   readonly schema: JsonSchema;
   readonly profiles: GuidanceProfileRecord[];
   readonly node_types: GuidanceNodeTypeRecord[];
@@ -137,6 +140,7 @@ export class GuidanceCatalog {
   constructor(args: {
     bundle_fingerprint: BundleFingerprint;
     syntax: GuidanceSyntaxMetadata;
+    guardAtom?: SyntaxAtomDefinition;
     schema: JsonSchema;
     profiles: GuidanceProfileRecord[];
     node_types: GuidanceNodeTypeRecord[];
@@ -148,6 +152,7 @@ export class GuidanceCatalog {
   }) {
     this.bundle_fingerprint = args.bundle_fingerprint;
     this.syntax = deepFreeze(args.syntax);
+    this.#guardAtom = args.guardAtom ? deepFreeze(args.guardAtom) : undefined;
     this.schema = deepFreeze(args.schema);
     this.profiles = deepFreeze(args.profiles);
     this.node_types = deepFreeze(args.node_types);
@@ -168,6 +173,10 @@ export class GuidanceCatalog {
       )
     );
     Object.freeze(this);
+  }
+
+  guardTextIssue(text: string): string | undefined {
+    return this.#guardAtom ? guardTextIssue(text, this.#guardAtom) : undefined;
   }
 
   getProfile(profileId: string): GuidanceProfileRecord | undefined {
@@ -230,6 +239,20 @@ export class GuidanceCatalog {
 }
 
 export function createGuidanceCatalog(bundle: Bundle): GuidanceCatalog {
+  const syntaxRuntime = createParserSyntaxRuntime(bundle);
+  const findGuard = (items: SyntaxSequenceItem[]): string | undefined => {
+    for (const item of items) {
+      if ("optional" in item) {
+        const found = findGuard(item.optional);
+        if (found) return found;
+      } else if ("capture" in item && item.capture === "guard" && "enclosure" in item) {
+        return item.enclosure.inner_atom;
+      }
+    }
+    return undefined;
+  };
+  const guardName = findGuard(syntaxRuntime.syntax.statements.edge_line?.sequence ?? []);
+  const guardAtom = guardName ? syntaxRuntime.atomsByName.get(guardName) : undefined;
   const triples = listAllowedEndpointTriples(bundle);
   const relationshipOrderByType = new Map(
     bundle.contracts.relationships.map((relationship, index) => [relationship.type, index])
@@ -323,6 +346,7 @@ export function createGuidanceCatalog(bundle: Bundle): GuidanceCatalog {
 
   return new GuidanceCatalog({
     bundle_fingerprint: computeBundleFingerprint(bundle),
+    guardAtom: guardAtom ? structuredClone(guardAtom) : undefined,
     syntax: {
       identifier_pattern: bundle.syntax.lexical.identifier_pattern,
       id_pattern: bundle.syntax.lexical.id_pattern,

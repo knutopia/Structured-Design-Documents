@@ -1173,8 +1173,8 @@ export function collectBundleDiagnostics(bundle: Bundle): Diagnostic[] {
   const placement = authoring.placement_policies.default;
   const supportedPlacementValues: Record<string, readonly string[]> = {
     fallback: ["last"],
-    outgoing_sequence: ["after_anchor"],
-    incoming_sequence: ["before_anchor"],
+    outgoing_sequence: ["after_anchor", "after_containing_top_level_node"],
+    incoming_sequence: ["before_anchor", "before_containing_top_level_node"],
     structural_new_target: ["nested_last"],
     structural_existing_target: ["reparent_with_confirmation"],
     edge_in_source_body: ["after_relationships_before_nested_nodes", "last"],
@@ -1188,7 +1188,7 @@ export function collectBundleDiagnostics(bundle: Bundle): Diagnostic[] {
     if (!supported.includes(String(actual))) {
       add(
         "bundle.authoring.unknown_placement_policy_value",
-        `Default placement field '${field}' must use a supported v0.1 value (${supported.join(", ")})`
+        `Default placement field '${field}' must use a supported value (${supported.join(", ")})`
       );
     }
   }

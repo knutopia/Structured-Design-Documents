@@ -713,3 +713,10 @@ export function getAtom(runtime: ParserSyntaxRuntime, atomName: string): SyntaxA
   }
   return atom;
 }
+
+/** Returns the character rejected by a guard-text atom, if any. */
+export function guardTextIssue(text: string, atom: SyntaxAtomDefinition): string | undefined {
+  if (!("accepts_any_character_except" in atom)) return undefined;
+  return atom.accepts_any_character_except.find((character) => text.includes(character))
+    ?? (!atom.line_breaks_allowed && /[\r\n]/.test(text) ? "line break" : undefined);
+}

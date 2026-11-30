@@ -22,7 +22,7 @@ import {
   relationshipsForEndpoint,
   typesForDiagram
 } from "./filters.js";
-import { childrenOf, createMoveEffect, relationshipRefs } from "./organization.js";
+import { childrenOf, createMoveEffect, relationshipRefs, relationshipTopLevelOrder } from "./organization.js";
 import {
   GuidedAdditionV1DomainError,
   type BeginGuidedAdditionRequestV1,
@@ -136,15 +136,21 @@ function choicePage(
   };
 }
 
+function reviewValue(value: string): string {
+  return value !== value.trim() || /[\x00-\x1f\x7f]/u.test(value) ? JSON.stringify(value) : value;
+}
+
 function proposedName(node: ProposedNodeV1 | undefined): string {
-  return node ? `${node.node_id}: ${node.name}` : "new node";
+  return node ? `${node.node_id}: ${reviewValue(node.name)}` : "new node";
 }
 
 class GuidedAdditionPlannerV1 implements GuidedAdditionRuntimeV1 {
   readonly #catalog: GuidanceCatalog;
+  readonly #excludedEdgeProperty?: string;
 
-  constructor(catalog: GuidanceCatalog) {
+  constructor(catalog: GuidanceCatalog, excludedEdgeProperty?: string) {
     this.#catalog = catalog;
+    this.#excludedEdgeProperty = excludedEdgeProperty;
     Object.freeze(this);
   }
 
@@ -308,7 +314,7 @@ class GuidedAdditionPlannerV1 implements GuidedAdditionRuntimeV1 {
       case "relationship.choose_details":
         return this.#relationshipDetailsDisclosurePage(snapshot, progress.draft);
       case "relationship.edit_details":
-        return this.#relationshipFormPage(snapshot, progress.draft);
+        return this.#relationshipFormPage(snapshot, progress.draft, progress.field_group ?? "additional");
       case "relationship.choose_organization":
         return this.#organizationPage(snapshot, progress.draft);
       case "relationship.choose_order":
@@ -595,9 +601,9 @@ class GuidedAdditionPlannerV1 implements GuidedAdditionRuntimeV1 {
     ]);
   }
 
-  #relationshipFormPage(snapshot: GuidedDocumentSnapshot, draft: RelationshipDraftV1): GuidedFormPageV1 {
+  #relationshipFormPage(snapshot: GuidedDocumentSnapshot, draft: RelationshipDraftV1, group: "required" | "additional"): GuidedFormPageV1 {
     const relationship = this.#relationshipRecord(draft);
-    const fields = createEdgeFieldDefinitions(relationship).map((field) => ({
+    const fields = this.#edgeFields(draft).filter((field) => field.required === (group === "required")).map((field) => ({
       field_id: field.field_id,
       label: field.property ? relationship.edge_field_labels[field.property]! : field.source,
       required: field.required,
@@ -605,11 +611,11 @@ class GuidedAdditionPlannerV1 implements GuidedAdditionRuntimeV1 {
       value_kind: field.value_kind
     }));
     return {
-      page_id: "guided-v1:edit_relationship_details",
+      page_id: `guided-v1:edit_relationship_details:${group}`,
       page_kind: "edit_relationship_details",
       content: { title: "Add relationship details", lines: [] },
       fields,
-      submit_action: { kind: "submit_relationship_fields", local_edge_id: "edge_1", field_group: "additional" }
+      submit_action: { kind: "submit_relationship_fields", local_edge_id: "edge_1", field_group: group }
     };
   }
 
@@ -666,20 +672,19 @@ class GuidedAdditionPlannerV1 implements GuidedAdditionRuntimeV1 {
         })
       ]);
     }
-    const anchor = draft.anchor;
     const outgoing = draft.route.direction === "outgoing";
-    const recommended: SemanticSameLevelOrderV1 = outgoing
-      ? { kind: "after_existing", node: anchor }
-      : { kind: "before_existing", node: anchor };
+    const recommended = relationshipTopLevelOrder(snapshot, draft.anchor, draft.route.direction, this.#catalog.placement_policy);
     const alternative: SemanticSameLevelOrderV1 = outgoing ? { kind: "top_level_last" } : { kind: "top_level_first" };
-    return choicePage("choose_same_level_order", `Where to place ${newName}`, [
-      choice(snapshot, `${outgoing ? "Immediately after" : "Immediately before"} ${nodeLabel(anchor)} at top level — Recommended`,
-        `Chosen: ${outgoing ? "Immediately after" : "Immediately before"} ${nodeLabel(anchor)} at top level`,
-        { kind: "choose_same_level_order", order: recommended }, true),
-      choice(snapshot, `At top level, ${outgoing ? "last" : "first"}`, `Chosen: At top level, ${outgoing ? "last" : "first"}`, {
-        kind: "choose_same_level_order", order: alternative
-      })
-    ]);
+    const choices = [];
+    if (recommended) {
+      const label = `${outgoing ? "Immediately after" : "Immediately before"} ${nodeLabel(recommended.node)} at top level`;
+      choices.push(choice(snapshot, `${label} — Recommended`, `Chosen: ${label}`,
+        { kind: "choose_same_level_order", order: recommended }, true));
+    }
+    const fallbackLabel = `At top level, ${outgoing ? "last" : "first"}`;
+    choices.push(choice(snapshot, fallbackLabel, `Chosen: ${fallbackLabel}`,
+      { kind: "choose_same_level_order", order: alternative }, !recommended));
+    return choicePage("choose_same_level_order", `Where to place ${newName}`, choices);
   }
 
   #confirmationPage(snapshot: GuidedDocumentSnapshot, draft: RelationshipDraftV1): GuidedChoicePageV1 {
@@ -822,7 +827,7 @@ class GuidedAdditionPlannerV1 implements GuidedAdditionRuntimeV1 {
       case "set_relationship_detail_disclosure":
         if (progress.kind !== "relationship.choose_details") throw new Error("invalid progress");
         state.progress = action.disclose
-          ? { kind: "relationship.edit_details", draft: progress.draft }
+          ? { kind: "relationship.edit_details", draft: progress.draft, field_group: "additional" }
           : this.#afterRelationshipFields(snapshot, progress.draft);
         return;
       case "choose_new_target_organization":
@@ -891,7 +896,7 @@ class GuidedAdditionPlannerV1 implements GuidedAdditionRuntimeV1 {
       reject(snapshot, state, "guided_addition.choice_unavailable", "Relationship form action does not match the current form");
     }
     this.#assertFormValues(snapshot, state, page, action.values);
-    this.#submitRelationshipFields(snapshot, state, action.values);
+    this.#submitRelationshipFields(snapshot, state, action.field_group, action.values);
   }
 
   #assertFormValues(
@@ -987,10 +992,13 @@ class GuidedAdditionPlannerV1 implements GuidedAdditionRuntimeV1 {
   #submitRelationshipFields(
     snapshot: GuidedDocumentSnapshot,
     state: GuidedAdditionStateV1,
+    group: "required" | "additional",
     values: GuidedFieldValueV1[]
   ): void {
     const progress = state.progress;
     if (progress.kind !== "relationship.edit_details") throw new Error("invalid relationship form progress");
+    const groupIds = new Set(this.#edgeFields(progress.draft).filter((field) => field.required === (group === "required")).map((field) => field.field_id));
+    values = [...(progress.draft.relationship_fields ?? []).filter((field) => !groupIds.has(field.field_id)), ...values];
     const edge = {
       event: values.find((value) => value.field_id === "edge_annotation:event")?.raw_value || null,
       guard: values.find((value) => value.field_id === "edge_annotation:guard")?.raw_value || null,
@@ -999,7 +1007,7 @@ class GuidedAdditionPlannerV1 implements GuidedAdditionRuntimeV1 {
         value.field_id.slice("edge_property:".length), value.raw_value
       ]))
     };
-    const normalized = normalizeAndValidateEdgeFields(snapshot, this.#relationshipRecord(progress.draft), edge);
+    const normalized = normalizeAndValidateEdgeFields(snapshot, this.#catalog, this.#relationshipRecord(progress.draft), edge);
     const error = normalized.diagnostics.find((item) => item.severity === "error");
     if (error) reject(snapshot, state, error.code, error.message, normalized.diagnostics.filter((item) => item !== error));
     const fields: GuidedFieldValueV1[] = [
@@ -1010,7 +1018,10 @@ class GuidedAdditionPlannerV1 implements GuidedAdditionRuntimeV1 {
         field_id: `edge_property:${key}`, value_kind: "quoted_string" as const, raw_value
       }))
     ];
-    state.progress = this.#afterRelationshipFields(snapshot, { ...progress.draft, relationship_fields: fields });
+    const draft = { ...progress.draft, relationship_fields: fields };
+    state.progress = group === "required" && this.#edgeFields(draft).some((field) => !field.required)
+      ? { kind: "relationship.choose_details", draft }
+      : this.#afterRelationshipFields(snapshot, draft);
   }
 
   #afterEndpoint(snapshot: GuidedDocumentSnapshot, state: GuidedAdditionStateV1, draft: RelationshipDraftV1): void {
@@ -1022,11 +1033,15 @@ class GuidedAdditionPlannerV1 implements GuidedAdditionRuntimeV1 {
     }
   }
 
+  #edgeFields(draft: RelationshipDraftV1) {
+    return createEdgeFieldDefinitions(this.#relationshipRecord(draft)).filter((field) =>
+      field.source !== "edge_property" || field.property !== this.#excludedEdgeProperty);
+  }
+
   #afterNodeDetails(draft: RelationshipDraftV1): GuidedProgressV1 {
-    const definitions = createEdgeFieldDefinitions(this.#relationshipRecord(draft));
-    return definitions.length > 0
-      ? { kind: "relationship.choose_details", draft }
-      : this.#afterRelationshipFields(undefined, draft);
+    const definitions = this.#edgeFields(draft);
+    if (definitions.some((field) => field.required)) return { kind: "relationship.edit_details", draft, field_group: "required" };
+    return definitions.length > 0 ? { kind: "relationship.choose_details", draft } : this.#afterRelationshipFields(undefined, draft);
   }
 
   #afterRelationshipFields(snapshot: GuidedDocumentSnapshot | undefined, draft: RelationshipDraftV1): GuidedProgressV1 {
@@ -1191,7 +1206,6 @@ class GuidedAdditionPlannerV1 implements GuidedAdditionRuntimeV1 {
       ...proposalWithoutId,
       proposal_id: createGuidedOpaqueId("addp", proposalWithoutId)
     };
-    const description = progress.node.fields.find((field) => field.field_id === "node_property:description")?.raw_value;
     const organization = progress.node_organization[0];
     const order = organization?.kind === "add_new_node_top_level"
       ? organization.order.kind === "top_level_first"
@@ -1210,8 +1224,7 @@ class GuidedAdditionPlannerV1 implements GuidedAdditionRuntimeV1 {
       review: {
         title: "Review proposed addition" as const,
         lines: [
-          `Add ${progress.node.node_type} ${proposedName(progress.node)}`,
-          ...(description ? [`Description: ${description}`] : []),
+          ...this.#newNodeReview(progress.node),
           snapshot.document_precondition === "must_not_exist"
             ? `Place ${progress.node.node_id} as the only top-level node`
             : order
@@ -1264,9 +1277,17 @@ class GuidedAdditionPlannerV1 implements GuidedAdditionRuntimeV1 {
       ...proposalWithoutId,
       proposal_id: createGuidedOpaqueId("addp", proposalWithoutId)
     };
+    const record = this.#relationshipRecord(draft);
     const reviewLines = [
       `Add relationship: ${this.#relationshipReview(draft)}`,
-      ...draft.new_node ? [`Add ${draft.new_node.node_type} ${proposedName(draft.new_node)}`] : [],
+      ...createEdgeFieldDefinitions(record).flatMap((definition) => {
+        const field = addition.relationship.fields.find((value) => value.field_id === definition.field_id);
+        if (!field) return [];
+        const property = definition.property ?? definition.field_id;
+        const label = record.edge_field_labels[property] ?? property;
+        return [`  ${label}: ${reviewValue(field.raw_value)}`];
+      }),
+      ...(addition.new_node ? this.#newNodeReview(addition.new_node) : []),
       this.#relationshipOrganizationReview(draft)
     ];
     return deepFreeze({
@@ -1277,6 +1298,26 @@ class GuidedAdditionPlannerV1 implements GuidedAdditionRuntimeV1 {
       review: { title: "Review proposed addition" as const, lines: reviewLines.filter(Boolean) },
       diagnostics: []
     });
+  }
+
+  #newNodeReview(node: ProposedNodeV1): string[] {
+    const catalog = this.#catalog;
+    const record = catalog.getNodeType(node.node_type)!;
+    const diagram = catalog.diagram_membership;
+    const definitions = createNodeFieldDefinitions(catalog, record, catalog.default_display_profile_id);
+    return [
+      `Add ${node.node_type} ${proposedName(node)}`,
+      ...definitions.flatMap((definition) => {
+        if (definition.source !== "node_property") return [];
+        const field = node.fields.find((value) => value.field_id === definition.field_id);
+        if (!field) return [];
+        const view = node.node_type === diagram?.declaration_type && definition.property === diagram.type_property
+          ? catalog.getView(field.raw_value)
+          : undefined;
+        const value = view ? `${view.name} (${field.raw_value})` : reviewValue(field.raw_value);
+        return [`${definition.label ?? definition.property}: ${value}`];
+      })
+    ];
   }
 
   #relationshipReview(draft: RelationshipDraftV1): string {
@@ -1291,7 +1332,12 @@ class GuidedAdditionPlannerV1 implements GuidedAdditionRuntimeV1 {
     if (!value) return "Keep existing nodes where they are";
     switch (value.kind) {
       case "keep_existing_node": return `Leave ${nodeLabel(value.node)} where it is`;
-      case "add_new_node_top_level": return "Place the new node at top level";
+      case "add_new_node_top_level": {
+        const order = value.order;
+        if (order.kind === "before_existing") return `Place the new node at top level, before ${nodeLabel(order.node)}`;
+        if (order.kind === "after_existing") return `Place the new node at top level, after ${nodeLabel(order.node)}`;
+        return `Place the new node at top level, ${order.kind === "top_level_first" ? "first" : "last"}`;
+      }
       case "add_new_node_nested": return `Place the new node within ${value.parent.kind === "existing_node" ? nodeLabel(value.parent) : "the new source"}`;
       case "place_new_source_at_target_position": return `Place the new source where ${nodeLabel(value.target)} is now`;
       case "move_existing_node": return `Move ${nodeLabel(value.node)} into its new source`;
@@ -1316,6 +1362,6 @@ export function createGuidedAdditionRuntimeV1(bundle: Bundle): GuidedAdditionRun
   return new GuidedAdditionPlannerV1(createGuidanceCatalog(bundle));
 }
 
-export function createGuidedAdditionEngineV1(bundle: Bundle): GuidedAdditionRuntimeV1 & { render(snapshot: GuidedDocumentSnapshot, state: GuidedAdditionStateV1): GuidedAdditionResultV1 } {
-  return new GuidedAdditionPlannerV1(createGuidanceCatalog(bundle));
+export function createGuidedAdditionEngineV1(bundle: Bundle, excludedEdgeProperty?: string): GuidedAdditionRuntimeV1 & { render(snapshot: GuidedDocumentSnapshot, state: GuidedAdditionStateV1): GuidedAdditionResultV1 } {
+  return new GuidedAdditionPlannerV1(createGuidanceCatalog(bundle), excludedEdgeProperty);
 }

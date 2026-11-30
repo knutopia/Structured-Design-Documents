@@ -10,8 +10,8 @@ import type { BeginGuidedAdditionRequestV2, ExistingElementRefV2, GuidedAddition
 
 /** The v1 engine owns ordinary authoring and organization; v2 owns its entry and presentation. */
 export function createGuidedAdditionRuntimeV2(bundle: Bundle): GuidedAdditionRuntimeV2 {
-  const ordinary = createGuidedAdditionEngineV1(bundle);
   const descriptor = bundle.contracts.diagram_membership;
+  const ordinary = createGuidedAdditionEngineV1(bundle, descriptor?.membership_property);
   const enabled = bundle.views.views.filter((view) => view.projection.named_diagrams?.enabled);
   const fingerprint = computeBundleFingerprint(bundle);
   function assertBinding(snapshot: GuidedDocumentSnapshotV2, state?: GuidedAdditionStateV2): void {
@@ -158,9 +158,7 @@ export function createGuidedAdditionRuntimeV2(bundle: Bundle): GuidedAdditionRun
       }
       const intent = { kind: creating ? "create_diagram" as const : "ordinary_addition" as const, proposal: result.proposal };
       const body = { kind: "sdd-addition-proposal" as const, proposal_version: "2.0" as const, document_context: result.proposal.document_context, intent, assignments: [] };
-      const typeId = creating && result.proposal.addition.kind === "standalone_node" ? result.proposal.addition.node.fields.find((field) => field.field_id === `node_property:${descriptor?.type_property}`)?.raw_value : undefined;
-      const typeName = enabled.find((view) => view.id === typeId)?.name;
-      return { kind: "sdd-guided-addition-complete", api_version: "2.0", state, proposal: { ...body, proposal_id: createGuidedOpaqueId("addp", body) }, review: { title: creating ? "Review named diagram" : result.review.title, lines: [...result.review.lines, ...(creating ? [`Diagram type: ${typeName ?? typeId} (${typeId})`, "This diagram has no members yet."] : descriptor && enabled.length && !snapshot.diagrams.length ? ["There are no named diagrams yet; this addition will remain unassigned."] : [])], effects: [] }, diagnostics: result.diagnostics };
+      return { kind: "sdd-guided-addition-complete", api_version: "2.0", state, proposal: { ...body, proposal_id: createGuidedOpaqueId("addp", body) }, review: { title: creating ? "Review named diagram" : result.review.title, lines: [...result.review.lines, ...(creating ? ["This diagram has no members yet."] : descriptor && enabled.length && !snapshot.diagrams.length ? ["There are no named diagrams yet; this addition will remain unassigned."] : [])], effects: [] }, diagnostics: result.diagnostics };
     }
     let page = structuredClone(result.page);
     if (!creating && result.state.progress.kind === "browse_starting_node" && state.selectors.starting_node?.kind === "named" && state.scopes?.starting_node === "document") {

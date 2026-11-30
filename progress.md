@@ -33,6 +33,9 @@ z
 
 - Cleaned up aeb help center files
 - Edited AGENTS.md for tool use
+- Tested sdd-add
+- Edited AGENTS.md about random test fixtures
+- Debugged sdd-add 
 
 ## Fri 11-27
 

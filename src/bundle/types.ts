@@ -785,8 +785,8 @@ export interface AuthoringConfig {
   placement_policies: {
     default: {
       fallback: "last";
-      outgoing_sequence: "after_anchor";
-      incoming_sequence: "before_anchor";
+      outgoing_sequence: "after_anchor" | "after_containing_top_level_node";
+      incoming_sequence: "before_anchor" | "before_containing_top_level_node";
       structural_new_target: "nested_last";
       structural_existing_target: "reparent_with_confirmation";
       edge_in_source_body: "after_relationships_before_nested_nodes" | "last";

@@ -130,3 +130,5 @@ v0.2 is the current default bundle, which is under active development.
   stop and surface the problem instead of coding through it when output contradicts cited invariants, when goldens would need updating to hide quality regressions, or when the current strategy is producing structurally wrong output and further tuning is speculative.
 - Also stop when a feature appears to require spec behavior that the bundle cannot yet express:
   extend the bundle contract first instead of silently moving the rule into code.
+
+- Random fixtures: do not use any random user-generated file that happens to be used in a current thread as a test fixture. Such files are subject to change and to disappearing.

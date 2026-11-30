@@ -103,9 +103,10 @@ END
     r = runtime.advance(snap, r.state, relationship!.action);
     r = choose(snap, r, a => a.kind === "set_scope" && a.scope === "document");
     r = choose(snap, r, a => a.kind === "ordinary" && a.action.kind === "choose_existing_endpoint" && a.action.node.node_id === "S-001");
-    r = choose(snap, r, a => a.kind === "ordinary" && a.action.kind === "set_relationship_detail_disclosure" && !a.action.disclose);
     expect(r.kind).toBe("sdd-guided-addition-step");
-    if (r.kind !== "sdd-guided-addition-step" || r.page.kind !== "choice") throw new Error("Expected assignment choice");
+    if (r.kind !== "sdd-guided-addition-step" || r.page.kind !== "choice") {
+      throw new Error("Expected assignment choice after selecting the endpoint");
+    }
     expect(r.page.lines.join(" ")).toContain("cannot include this addition");
     expect(r.page.choices.some(c => c.action.kind === "choose_assignment" && c.action.choice === "suggested")).toBe(false);
     r = choose(snap, r, a => a.kind === "choose_assignment" && a.choice === "unassigned");

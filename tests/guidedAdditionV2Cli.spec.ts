@@ -9,7 +9,8 @@ afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 class Script implements GuidedPromptAdapter {
   output: string[] = [];
   constructor(private choices: string[], private values: Record<string,string | string[]> = {}) {}
-  async select<T>(r: { id: string; message: string; choices: GuidedPromptChoice<T>[]; back?: boolean }): Promise<T | GuidedBack> {
+  async select<T>(r: { id: string; message: string; choices: GuidedPromptChoice<T>[]; back?: boolean; defaultIndex?: number }): Promise<T | GuidedBack> {
+    if (r.id.endsWith(":restore")) expect(r.defaultIndex).toBe(0);
     const requested = this.choices.shift();
     if (requested === "BACK" && r.back) return guidedBack;
     const selected = r.choices.find(c => c.label.includes(requested ?? "\0"));
@@ -55,11 +56,12 @@ describe("v2 guided CLI", () => {
   it("retains submitted values when correcting a rejected form", async () => {
     const file = path.join(dir, "correct.sdd");
     fs.writeFileSync(file, fs.readFileSync("tests/fixtures/guided_named_diagrams.sdd", "utf8"));
-    const prompt = new Script(["Add a standalone node", "ScenarioStep", "Correct the form", "No", "Last position", "Leave unassigned", "Cancel"], { "New node Node ID": ["S-001", "S-004"], "New node Name": ["New step"], "New node Description": ["Retained description"] });
+    const prompt = new Script(["Add a standalone node", "ScenarioStep", "Correct the form", "Keep", "No", "Last position", "Leave unassigned", "Cancel"], { "New node Node ID": ["S-001", "S-004"], "New node Name": ["New step"], "New node Description": ["Retained description"] });
     const result = await run(file, prompt);
     expect(result.code, result.errors).toBe(0);
     expect(result.transcript).toContain("New node Name [New step]: New step");
-    expect(result.transcript).toContain("New node Description [Retained description]: Retained description");
+    expect(result.transcript).toContain("New node Description (previous: Retained description)");
+    expect(result.transcript).toContain("Selected: Keep");
     expect(result.transcript).toContain("Canceled. No changes were made.");
     expect(fs.readFileSync(file, "utf8")).not.toContain("S-004");
   });
@@ -77,6 +79,58 @@ describe("v2 guided CLI", () => {
     expect(result.transcript).toContain("Keep Scenario Flow");
     expect(result.transcript).toContain("Name [Another checkout]: Another checkout");
     expect(fs.readFileSync(file, "utf8")).toBe(original);
+  });
+  it.each([
+    ["Keep", "Temporary description"],
+    ["Replace", "Choose a class"],
+    ["Clear", undefined]
+  ])("handles %s for restored optional text", async (choice, expected) => {
+    const file = path.join(dir, `restored-${choice}.sdd`);
+    const prompt = new Script(
+      ["Add a standalone node", "Stage", "No", "Go back", "BACK", "Edit the form", choice, "No", "Save"],
+      { "New node Node ID": ["G-200"], "New node Name": ["Reserve a place"], "New node Description": ["Temporary description", "Choose a class"] }
+    );
+    const result = await run(file, prompt);
+    expect(result.code, result.errors).toBe(0);
+    expect(result.transcript).toContain("New node Description (previous: Temporary description)");
+    expect(result.transcript).toContain(`Selected: ${choice}`);
+    const source = fs.readFileSync(file, "utf8");
+    if (expected) expect(source).toContain(`description="${expected}"`);
+    else expect(source).not.toContain("description=");
+  });
+  it("does not restore cleared text after returning to the form again", async () => {
+    const file = path.join(dir, "cleared-twice.sdd");
+    const prompt = new Script(
+      ["Add a standalone node", "Stage", "No", "Go back", "BACK", "Edit the form", "Clear", "No", "Go back", "BACK", "Edit the form", "No", "Save"],
+      { "New node Node ID": ["G-201"], "New node Name": ["Reserve a place"], "New node Description": ["Temporary description", ""] }
+    );
+    const result = await run(file, prompt);
+    expect(result.code, result.errors).toBe(0);
+    expect(result.transcript.match(/previous: Temporary description/g)).toHaveLength(1);
+    expect(fs.readFileSync(file, "utf8")).not.toContain("description=");
+  });
+  it("keeps cleared text absent after validation correction", async () => {
+    const file = path.join(dir, "cleared-corrected.sdd");
+    const prompt = new Script(
+      ["Add a standalone node", "Stage", "No", "Go back", "BACK", "Edit the form", "Clear", "Correct the form", "No", "Save"],
+      { "New node Node ID": ["G-202", "bad id", "G-202"], "New node Name": ["Reserve a place"], "New node Description": ["Temporary description", ""] }
+    );
+    const result = await run(file, prompt);
+    expect(result.code, result.errors).toBe(0);
+    expect(result.transcript.match(/previous: Temporary description/g)).toHaveLength(1);
+    expect(fs.readFileSync(file, "utf8")).not.toContain("description=");
+  });
+  it("retains other advanced fields when clearing a restored description", async () => {
+    const file = path.join(dir, "cleared-owner.sdd");
+    const prompt = new Script(
+      ["Add a standalone node", "Stage", "Yes", "Go back", "Go back", "BACK", "Edit the form", "Clear", "Yes", "Keep", "Save"],
+      { "New node Node ID": ["G-203"], "New node Name": ["Reserve a place"], "New node Description": ["Temporary description"], "Owner (optional)": ["Design"] }
+    );
+    const result = await run(file, prompt);
+    expect(result.code, result.errors + result.transcript).toBe(0);
+    const source = fs.readFileSync(file, "utf8");
+    expect(source, result.transcript).not.toContain("description=");
+    expect(source, result.transcript).toContain('owner="Design"');
   });
   it("discards form drafts when Back changes to a different node type", async () => {
     const file = path.join(dir, "branch.sdd");
