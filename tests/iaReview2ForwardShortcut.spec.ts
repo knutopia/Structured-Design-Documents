@@ -23,7 +23,7 @@ beforeAll(async () => {
   await writeFile(path, YAML.stringify(data)); removed = await loadBundle(temporary + '/v0.2/manifest.yaml');
 }, 60000);
 afterAll(async () => { await rm(temporary, { recursive: true, force: true }); });
-const sources = ['tests/fixtures/render/billSage_structure.sdd', 'real_world_exploration/billSage_example/billSage_simple_structure.sdd'];
+const sources = ['tests/fixtures/render/billSage_structure.sdd'];
 const cache = new Map<string, Promise<PositionedScene>>();
 function proof(path: string, detailId: string, decorator: string, use = bundle): Promise<PositionedScene> {
   const key = [path, detailId, decorator, use === bundle ? 'on' : 'off'].join('/');

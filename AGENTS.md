@@ -60,6 +60,15 @@ Elk documentation: https://eclipse.dev/elk/reference.html
   `TMPDIR=/tmp pnpm sdd --help`
   `TMPDIR=/tmp pnpm sdd show bundle/v0.1/examples/outcome_to_ia_trace.sdd --view ia_place_map`
 
+## Test Document Inputs
+
+- Default tests must load SDD documents from versioned canonical examples or
+  test-owned fixtures under tests/fixtures. Use small constructed inputs for
+  isolated behavior. Root documents, and files in real_world_exploratio/ and in docs/ are mutable user work and must not become default-suite dependencies.
+- Keep historical document/capture replays opt-in. The literal-input guard in
+  tests/testDocumentInputs.spec.ts follows local test imports; review computed
+  paths as well when adding fixture loaders.
+
 ## Known Environment Quirk
 
 - In this WSL setup, default temp resolution may point at `/mnt/c/TEMP`, which can fail with `EACCES`.
@@ -130,5 +139,3 @@ v0.2 is the current default bundle, which is under active development.
   stop and surface the problem instead of coding through it when output contradicts cited invariants, when goldens would need updating to hide quality regressions, or when the current strategy is producing structurally wrong output and further tuning is speculative.
 - Also stop when a feature appears to require spec behavior that the bundle cannot yet express:
   extend the bundle contract first instead of silently moving the rule into code.
-
-- Random fixtures: do not use any random user-generated file that happens to be used in a current thread as a test fixture. Such files are subject to change and to disappearing.

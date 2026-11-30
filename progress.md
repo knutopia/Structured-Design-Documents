@@ -36,6 +36,7 @@ z
 - Tested sdd-add
 - Edited AGENTS.md about random test fixtures
 - Debugged sdd-add 
+- Tests sorted out
 
 ## Fri 11-27
 

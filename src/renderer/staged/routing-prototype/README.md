@@ -66,3 +66,18 @@ The proposed drawing preserves production node SVGs, fonts, label measurements, 
 - The HTML is a comparison and a logic exercise, not a shipping renderer. No production decision is folded into main until a production implementation is selected and checked against the broader contracts.
 
 The next production step would need a generic complete-transition adapter with explicit capacity ownership, broader mixed-topology cases, and proof that no later repair changes accepted geometry. This experiment supplies evidence for that decision, not that implementation.
+
+
+## Historical replay
+
+The captured AEB comparison is an opt-in historical replay. Run it from the
+repository root with
+    TMPDIR=/tmp pnpm exec vitest run --config tests/vitest.historical.config.ts
+It intentionally checks the original exploration document and capture hashes.
+Moving or editing that document can require reassessing the replay.
+
+Default tests use tests/fixtures/render/ui_contracts_compact_loop.sdd for the
+small loop regression and the canonical departure_desk.sdd for the full sheet.
+tests/testDocumentInputs.spec.ts checks literal disk inputs and follows local
+test-helper imports to prevent root or exploration documents being used again.
+Computed paths still require review when introducing a new test fixture.

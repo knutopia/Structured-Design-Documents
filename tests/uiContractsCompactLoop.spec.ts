@@ -1,10 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { readFile, writeFile } from "node:fs/promises";
 import { runUiContractsRendererPipeline } from "../src/renderer/staged/uiContractsPipeline.js";
 import { auditUiContractsScene, uiRoutingContext, uiSceneItems } from "../src/renderer/staged/uiContractsAcceptance.js";
-import { COMPACT_LOOP_PROOF, capturedProofRelationshipSegments, normalizeCompactLoopPair, prepareCompactLoopProof } from "./uiContractsCompactLoopFixture.js";
-import type { UiContractsPresentationModel } from "../src/renderer/uiContractsPresentationModel.js";
-import type { UiContractsRoutingPolicy } from "../src/bundle/types.js";
+import { COMPACT_LOOP_PROOF, prepareCompactLoopProof } from "./uiContractsCompactLoopFixture.js";
 
 import { focusedModel } from "./uiContractsRoutingTestSupport.js";
 import { getRendererTheme, registerRendererTheme } from "../src/renderer/staged/theme.js";
@@ -17,7 +14,6 @@ describe("production UI compact-loop contract", () => {
   it("reproduces compact geometry through actual owned reflow and retains the working pair", async () => {
     const model = focusedModel(proof.full.model, proof.bundle);
     const outcome = await runUiContractsRendererPipeline(model, { detailId: "compact", nodeDecoratorMode: COMPACT_LOOP_PROOF.decorators });
-    await writeFile("/tmp/ui-compact-loop-outcome.json", JSON.stringify(outcome, null, 2));
     expect(outcome.status, JSON.stringify(outcome.status === "failed" ? outcome.violations : outcome.evidence)).toBe("accepted");
     if (outcome.status !== "accepted") return;
     const scene = outcome.revision.positionedScene, loop = scene.edges.find(edge => edge.from.itemId === edge.to.itemId)!;
@@ -30,11 +26,26 @@ describe("production UI compact-loop contract", () => {
     expect(auditUiContractsScene(scene)).toEqual([]);
     const nodes = uiSceneItems(scene.root).filter(node => proof.full.sequence.nodes.some(expected => expected.id === node.id));
     expect(nodes.map(node => [node.width, node.height])).toEqual([[224, 53], [224, 53]]);
-    const evidence = JSON.parse(await readFile("src/renderer/staged/routing-prototype/evidence.json", "utf8"));
-    const historical = evidence.captures.diagram;
-    const paths = new Map(scene.root.viewMetadata!.uiContracts!.inventory!.relationships.map(relation => [relation.id, relation.segmentIds]));
-    expect(normalizeCompactLoopPair(scene, proof.full.sequence, paths)).toEqual(normalizeCompactLoopPair(historical.positioned, historical.sequence,
-      capturedProofRelationshipSegments(historical.positioned, historical.sequence)));
+    const inventory = scene.root.viewMetadata!.uiContracts!.inventory!;
+    const ordinary = inventory.relationships.filter(edge => edge.from !== edge.to);
+    expect(ordinary).toHaveLength(2);
+    const pair = await runUiContractsRendererPipeline(focusedModel(proof.diagram.model, proof.bundle),
+      { detailId: "compact", nodeDecoratorMode: COMPACT_LOOP_PROOF.decorators });
+    expect(pair.status).toBe("accepted");
+    if (pair.status !== "accepted") return;
+    const pairScene = pair.revision.positionedScene;
+    expect(pairScene.edges).toHaveLength(2);
+    const pairInventory = pairScene.root.viewMetadata!.uiContracts!.inventory!;
+    for (const relationship of ordinary) {
+      const edge = scene.edges.find(edge => edge.id === relationship.segmentIds[0])!;
+      const originalRelation = pairInventory.relationships.find(candidate =>
+        candidate.from === relationship.from && candidate.to === relationship.to)!;
+      expect(originalRelation).toBeDefined();
+      const original = pairScene.edges.find(candidate => candidate.id === originalRelation.segmentIds[0])!;
+      expect(edge.route).toEqual(original.route);
+      expect(edge.label).toEqual(original.label);
+      expect(edge.markers).toEqual(original.markers);
+    }
     expect(outcome.evidence.expansions).toBeGreaterThan(0);
   });
   it("rejects a collision-free label-sized loop independently of route validity", async () => {

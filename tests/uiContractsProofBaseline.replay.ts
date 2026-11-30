@@ -5,7 +5,7 @@ import type { UiContractsSequence } from "../src/renderer/uiContractsPresentatio
 import { runStagedRendererPipeline } from "../src/renderer/staged/pipeline.js";
 import { buildUiContractsPresentationModel } from "../src/renderer/uiContractsPresentationModel.js";
 import { buildCompactLoopProofScene, capturedProofRelationshipSegments, COMPACT_LOOP_PROOF, normalizeCompactLoopPair,
-  prepareCompactLoopProof, proofFile, proofSha256 } from "./uiContractsCompactLoopFixture.js";
+  prepareCompactLoopProof, proofFile, proofSha256 } from "./uiContractsHistoricalFixture.js";
 
 const evidenceDirectory = "src/renderer/staged/routing-prototype/";
 let proof: Awaited<ReturnType<typeof prepareCompactLoopProof>>;
