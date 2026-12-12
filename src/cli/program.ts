@@ -35,12 +35,13 @@ import {
 import {
   prepareCompiledGraphPreview,
   renderPreparedCompiledGraphPreview,
+  renderPreviewFromCompilation,
   renderSourcePreview,
   type CompiledPreviewRenderOptions,
   type PreparedCompiledGraphPreview,
   type SourcePreviewRenderResult
 } from "../renderer/previewWorkflow.js";
-import { renderSource } from "../renderer/renderView.js";
+import { renderSource, renderTextFromCompilation, type RenderCompilation } from "../renderer/renderView.js";
 import {
   getKnownRenderableViewIds,
   getPreviewArtifactCapabilities,
@@ -206,6 +207,7 @@ export interface CliDeps extends GuidedAdditionCliDeps {
   compileSource: (input: SourceInput, bundle: Bundle) => CompileResult;
   validateGraph: (graph: NonNullable<CompileResult["graph"]>, bundle: Bundle, profileId: string) => ValidationReport;
   renderSource: (input: SourceInput, bundle: Bundle, options: RenderOptions) => RenderResult;
+  renderTextFromCompilation: typeof renderTextFromCompilation;
   renderSourcePreview: (input: SourceInput, bundle: Bundle, options: {
     viewId: string;
     diagramId?: string;
@@ -216,6 +218,7 @@ export interface CliDeps extends GuidedAdditionCliDeps {
     backendId?: PreviewRendererBackendId;
     force?: boolean;
   }) => Promise<SourcePreviewRenderResult>;
+  renderPreviewFromCompilation: typeof renderPreviewFromCompilation;
   prepareCompiledGraphPreview: (
     sourcePath: string,
     graph: CompiledGraph,
@@ -284,7 +287,9 @@ function createDefaultDeps(): CliDeps {
     compileSource,
     validateGraph,
     renderSource,
+    renderTextFromCompilation,
     renderSourcePreview,
+    renderPreviewFromCompilation,
     prepareCompiledGraphPreview,
     renderPreparedCompiledGraphPreview,
     writeTextFile: defaultWriteTextFile,
@@ -558,6 +563,7 @@ async function runRenderText(
     const profileId = settings.profile.value;
     const detailId = settings.detail.value;
     let viewId = options.view!;
+    let compilation: RenderCompilation | undefined;
     if (options.diagram !== undefined) {
       const compiled = deps.compileSource(input, bundle);
       if (!compiled.graph || hasErrors(compiled.diagnostics)) {
@@ -570,6 +576,7 @@ async function runRenderText(
         return { exitCode: 1 };
       }
       viewId = selected.viewId;
+      compilation = { path: input.path, bundle, result: compiled };
     }
     const supported = ensureTextFormat(bundle, viewId, options.format);
     if (!supported.capability) {
@@ -577,13 +584,16 @@ async function runRenderText(
       return { exitCode: 2 };
     }
 
-    const result = deps.renderSource(input, bundle, {
+    const renderOptions: RenderOptions = {
       viewId,
       ...(options.diagram !== undefined ? { diagramId: options.diagram } : {}),
       format: options.format as TextRenderFormat,
       profileId,
       detailId
-    });
+    };
+    const result = compilation
+      ? deps.renderTextFromCompilation(compilation, renderOptions)
+      : deps.renderSource(input, bundle, renderOptions);
     writeDiagnostics(deps, result.diagnostics, normalizeDiagnosticsFormat(options.diagnostics));
     if (!result.text || hasErrors(result.diagnostics)) {
       return { exitCode: hasErrors(result.diagnostics) ? 1 : 0 };
@@ -1023,6 +1033,7 @@ async function runShowCommand(
       });
     }
     let viewId = options.view!;
+    let compilation: RenderCompilation | undefined;
     if (options.diagram !== undefined) {
       const compiled = deps.compileSource(input, bundle);
       if (!compiled.graph || hasErrors(compiled.diagnostics)) {
@@ -1035,6 +1046,7 @@ async function runShowCommand(
         return 1;
       }
       viewId = selected.viewId;
+      compilation = { path: input.path, bundle, result: compiled };
     }
     const supported = ensurePreviewFormat(bundle, viewId, requestedPreviewFormat, requestedBackendId);
     if (!supported.capability || !supported.view) {
@@ -1071,7 +1083,7 @@ async function runShowCommand(
       backendId: requestedBackendId ? previewCapability.backendId : undefined
     });
     try {
-      const renderResult = await deps.renderSourcePreview(input, bundle, {
+      const renderOptions: CompiledPreviewRenderOptions = {
         backendId: previewCapability.backendId,
         viewId,
         ...(options.diagram !== undefined ? { diagramId: options.diagram } : {}),
@@ -1080,7 +1092,10 @@ async function runShowCommand(
         detailId,
         nodeDecoratorModeId,
         force: options.force
-      });
+      };
+      const renderResult = await (compilation
+        ? deps.renderPreviewFromCompilation(compilation, renderOptions)
+        : deps.renderSourcePreview(input, bundle, renderOptions));
       writeDiagnostics(deps, renderResult.diagnostics, normalizeDiagnosticsFormat(options.diagnostics));
       if (!renderResult.artifact || (hasErrors(renderResult.diagnostics) && !options.force)) {
         return hasErrors(renderResult.diagnostics) ? 1 : 0;

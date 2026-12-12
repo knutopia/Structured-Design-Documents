@@ -2,7 +2,6 @@
 
 ## Open Issues
 
--Compile command is BS
 -installer script permission
 -ia_place_map multi-edge issue
 -v0.1.1 release doc
@@ -29,6 +28,10 @@ z
 -"render all" CLI ?
 -a style that shows node type for all nodes
 -a way to clearly differentiate soft-hierarchy vs true-peer for sibling node rendering
+
+## Sat 12-12
+
+-Redundant compiling removed
 
 ## Fri 12-11
 

@@ -244,7 +244,7 @@ describe("named diagram CLI acceptance", () => {
       expect(result.files.size).toBe(0);
     }
     const old = await loadBundle(path.resolve("bundle/v0.1/manifest.yaml"));
-    for (const selection of [["--diagram", "all"], ["--diagram", "all", "--view", "scenario_flow"]]) {
+    for (const selection of [["--diagram", "DG-001"], ["--diagram", "all"], ["--diagram", "all", "--view", "scenario_flow"]]) {
       const unsupported = await invoke("show", selection, "SDD-TEXT 0.1\nPlace P-001 \"Old\"\nEND\n", old);
       expect(unsupported.exitCode).toBe(1);
       expect(unsupported.files.size).toBe(0);

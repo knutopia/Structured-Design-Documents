@@ -4,7 +4,7 @@ import {
   getBundleValidationProfileFallback
 } from "../bundle/toolDefaults.js";
 import { compileSource } from "../compiler/compileSource.js";
-import { getGraphSourcePath, type CompiledGraph } from "../compiler/types.js";
+import { getGraphSourcePath, type CompiledGraph, type CompileResult } from "../compiler/types.js";
 import { hasErrors, sortDiagnostics, type Diagnostic } from "../diagnostics/types.js";
 import { projectView } from "../projector/projectView.js";
 import type { Projection } from "../projector/types.js";
@@ -20,7 +20,7 @@ import {
   PreviewArtifactRenderingError,
   type PreviewArtifactResult
 } from "./previewBackends.js";
-import { renderPreparedProjectionText } from "./renderView.js";
+import { renderPreparedProjectionText, type RenderCompilation } from "./renderView.js";
 import type { PreviewFormat, PreviewRendererBackendId } from "./renderArtifacts.js";
 import type { RendererDiagnostic } from "./staged/diagnostics.js";
 import {
@@ -324,6 +324,22 @@ export async function renderSourcePreview(
   bundle: Bundle,
   options: SourcePreviewRenderOptions
 ): Promise<SourcePreviewRenderResult> {
+  return renderPreviewWorkflow(input.path, bundle, options, () => compileSource(input, bundle));
+}
+
+export async function renderPreviewFromCompilation(
+  { path, bundle, result }: RenderCompilation,
+  options: SourcePreviewRenderOptions
+): Promise<SourcePreviewRenderResult> {
+  return renderPreviewWorkflow(path, bundle, options, () => result);
+}
+
+async function renderPreviewWorkflow(
+  sourcePath: string,
+  bundle: Bundle,
+  options: SourcePreviewRenderOptions,
+  obtainCompilation: () => CompileResult
+): Promise<SourcePreviewRenderResult> {
   const profileId = options.profileId ?? getBundleValidationProfileFallback(bundle);
   const detailId = options.detailId ?? getBundleRenderDetailFallback(bundle);
   const { view, capability } = resolvePreviewView(bundle, options.viewId);
@@ -342,12 +358,12 @@ export async function renderSourcePreview(
         code: "render.unknown_detail",
         severity: "error",
         message: `Unknown render detail '${detailId}'`,
-        file: input.path
+        file: sourcePath
       }]
     };
   }
 
-  const compileResult = compileSource(input, bundle);
+  const compileResult = obtainCompilation();
   const diagnostics: Diagnostic[] = [...compileResult.diagnostics];
   if (!compileResult.graph || hasErrors(diagnostics)) {
     return {
@@ -375,7 +391,7 @@ export async function renderSourcePreview(
     };
   }
 
-  const rendered = await renderCompiledGraphPreview(input.path, compileResult.graph, bundle, {
+  const rendered = await renderCompiledGraphPreview(sourcePath, compileResult.graph, bundle, {
     viewId: options.viewId,
     diagramId: options.diagramId,
     format: options.format,

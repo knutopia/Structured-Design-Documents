@@ -1767,8 +1767,8 @@ describe("CLI wrappers", () => {
     expect(stderr.join("")).toContain("Wrote /repo/bundle/v0.1/examples/outcome_to_ia_trace.png");
   });
 
-  it("show stops before Graphviz when validation fails", async () => {
-    const { deps, stderr } = createDeps({
+  it("show groups validation errors, prints one hint, and suppresses file writes", async () => {
+    const { deps, stderr, writeTextFileMock, writeBinaryFileMock } = createDeps({
       renderSourcePreview: vi.fn(async () => ({
         profileId: "simple",
         detailId: "compact",
@@ -1815,7 +1815,8 @@ describe("CLI wrappers", () => {
     ], deps);
 
     expect(result.exitCode).toBe(1);
-    expect(deps.renderPreviewArtifact).not.toHaveBeenCalled();
+    expect(writeTextFileMock).not.toHaveBeenCalled();
+    expect(writeBinaryFileMock).not.toHaveBeenCalled();
     const stderrText = stderr.join("");
     expect(stderrText).toContain("ERROR validate.failed (2 instances): validation failed");
     expect(countOccurrences(stderrText, "/repo/example.sdd")).toBe(1);

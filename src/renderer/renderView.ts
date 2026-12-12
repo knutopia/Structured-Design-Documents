@@ -5,7 +5,7 @@ import {
   getBundleValidationProfileFallback
 } from "../bundle/toolDefaults.js";
 import { compileSource } from "../compiler/compileSource.js";
-import { getGraphSourcePath, type CompiledGraph } from "../compiler/types.js";
+import { getGraphSourcePath, type CompiledGraph, type CompileResult } from "../compiler/types.js";
 import { hasErrors, sortDiagnostics } from "../diagnostics/types.js";
 import { projectView } from "../projector/projectView.js";
 import type { Projection } from "../projector/types.js";
@@ -15,6 +15,12 @@ import { prepareProjectionForRender } from "./prepareProjectionForRender.js";
 import { getTextArtifactCapability, getViewTextRenderer } from "./viewRenderers.js";
 
 type ResolvedRenderOptions = RenderOptions & { profileId: string; detailId: string };
+
+export interface RenderCompilation {
+  path: string;
+  bundle: Bundle;
+  result: CompileResult;
+}
 
 export function renderPreparedProjectionText(
   graph: CompiledGraph,
@@ -120,6 +126,22 @@ export function renderCompiledGraphText(
 }
 
 export function renderSource(input: SourceInput, bundle: Bundle, options: RenderOptions): RenderResult {
+  return renderTextWorkflow(input.path, bundle, options, () => compileSource(input, bundle));
+}
+
+export function renderTextFromCompilation(
+  { path, bundle, result }: RenderCompilation,
+  options: RenderOptions
+): RenderResult {
+  return renderTextWorkflow(path, bundle, options, () => result);
+}
+
+function renderTextWorkflow(
+  sourcePath: string,
+  bundle: Bundle,
+  options: RenderOptions,
+  obtainCompilation: () => CompileResult
+): RenderResult {
   const profileId = options.profileId ?? getBundleValidationProfileFallback(bundle);
   const detailId = options.detailId ?? getBundleRenderDetailFallback(bundle);
   if (!bundle.manifest.render_details.some((detail) => detail.id === detailId)) {
@@ -134,11 +156,11 @@ export function renderSource(input: SourceInput, bundle: Bundle, options: Render
         code: "render.unknown_detail",
         severity: "error",
         message: `Unknown render detail '${detailId}'`,
-        file: input.path
+        file: sourcePath
       }]
     };
   }
-  const compileResult = compileSource(input, bundle);
+  const compileResult = obtainCompilation();
   const diagnostics = [...compileResult.diagnostics];
   if (!compileResult.graph || hasErrors(diagnostics)) {
     return {
