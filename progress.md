@@ -36,6 +36,7 @@ z
 - Compatibility update to lwsdd script
 - Uncovered compiler redundancy, planned fix
 - Planned compiler messaging improvement
+- Merged
 
 ## Sun 11-29
 
