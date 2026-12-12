@@ -2,7 +2,6 @@
 
 ## Open Issues
 
--Compile command is BS
 -installer script permission
 -ia_place_map multi-edge issue
 -v0.1.1 release doc
@@ -30,12 +29,19 @@ z
 -a style that shows node type for all nodes
 -a way to clearly differentiate soft-hierarchy vs true-peer for sibling node rendering
 
+## Sat 12-12
+
+-Redundant compiling removed
+
 ## Fri 12-11
 
 - yaml to json doc statement
 - Compatibility update to lwsdd script
 - Uncovered compiler redundancy, planned fix
 - Planned compiler messaging improvement
+- Merged
+- Compiler messaging improved
+- Named diagrams command reference
 
 ## Sun 11-29
 

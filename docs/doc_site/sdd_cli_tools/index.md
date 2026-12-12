@@ -1,6 +1,6 @@
 # SDD Command Line Tools
 
-The command-line (CLI) tool `sdd` is the entrypoint for working with `.sdd` files in this repository. It guides additions, validates documents against profiles, compiles documents into canonical JSON, and generates diagrams.
+The command-line (CLI) tool `sdd` is the entrypoint for working with `.sdd` files in this repository. Use it to add nodes and relationships, check your SDD against a validation profile, and generate diagrams. If you want to work with the design graph in another tool, you can export it as JSON.
 
 (This is different from `sdd-helper`. `sdd` is the normal tool for people running straightforward CLI workflows. `sdd-helper` is the JSON-first tool for automation and structured mutation flows.)
 
@@ -16,7 +16,7 @@ If you want a visual result quickly, start with the next section and use the com
 
 ## Fastest Path To A Result
 
-For most people, `sdd show` is the right first command. It compiles an SDD document, validates it, and generates a preview artifact for a chosen view.
+For most people, `sdd show` is the right first command. It validates your `.sdd` file and generates a diagram for the diagram type you choose.
 
 SVG quick-start:
 
@@ -37,20 +37,21 @@ What to expect:
 - `sdd show` renders a diagram.
 - SVG is the default output format.
 - PNG is available with `--format png`.
-- `simple` is the default validation profile.
-- `compact` is the default render detail.
-- `none` is the default node decorator mode.
+- Defaults allow skipping some options:
+  - `simple` is the default validation profile.
+  - `compact` is the default render detail.
+  - `none` is the default node decorator mode.
+  - `v0.2` is the default bundle
 
 For what it's worth, the [profile](../profiles.md) determines how much the completeness of an SDD is checked. The render detail determines how much detail is shown in the diagram.
 
 ## Public Commands At A Glance
 
-Five most relevant subcommands:
-
 - `sdd add <document_path>`: create nodes, relationships, and named diagrams, or assign existing content
 - `sdd show <input> --view <view>`: create a diagram
-- `sdd validate <input>`: check that the SDD is self-consistent
-- `sdd compile <input>`: create json from an SDD
+- `sdd validate <input>`: check an SDD against a validation profile
+- `sdd diagrams <input>`: list the named diagrams in an SDD
+- `sdd compile <input>`: export the design graph as JSON for use in another tool
 - `sdd defaults show|set|unset`: inspect or manage persistent CLI preferences, including the default bundle version
 
 To edit an SDD without getting an LLM involved, remember `sdd add`.
@@ -109,13 +110,14 @@ pnpm sdd show bundle/v0.2/examples/branching_journey.sdd --view journey_map --pr
 pnpm sdd show bundle/v0.2/examples/outcome_to_ia_trace.sdd --view all --out ./outcome.svg
 ```
 
-- Purpose: compile and validate an SDD source, and generate diagrams from it.
+- Purpose: generate one or more diagrams from an SDD source.
 - Use when: you want a visible result, want to share diagrams, or want to check how a document renders at a given detail level.
 - Invocation: `pnpm sdd show <input> --view <view>`
 - Key inputs: an input `.sdd` file and a target selector (`--view`, `--diagram`), as explained below.
 - Common options: `--profile`, `--detail`, `--decorators`, `--format`, and `--out`.
 - Output: SVG by default, or PNG when `--format png` is provided.
 
+Before generating the diagram, `show` does validate the SDD source.  
 When `--profile`, `--detail`, or `--decorators` is omitted, `sdd show` resolves that setting from your user default and then the bundle fallback. The shipped v0.2 fallbacks are `simple`, `compact`, and `none`; an explicit option overrides the saved preference for one invocation. Profile controls validation, detail controls rendering content, and decorators add orientation information independently.
 
 If you omit `--out`, `sdd show` writes output beside the input file, composing the filename: `<source>.<view>.[diagram-id].<detail>[.decorators-<mode>][.<backend>].<format>`.
@@ -134,7 +136,7 @@ See how the two options [work together](../syntax/view_diagram_options/index.md)
 
 == sdd validate
 
-- Purpose: compile and validate a source `.sdd` file against a chosen profile.
+- Purpose: check an SDD document against the selected validation profile.
 - Use when: you want to check whether a document passes profile expectations, or you want to see what metadata or structure is still missing.
 - Invocation: `pnpm sdd validate <input>`
 - Key inputs: an input `.sdd` file, with optional `--profile`.
@@ -155,21 +157,51 @@ Use `--decorators` to add orientation information to diagram nodes:
 
 For example, `--decorators type,id` shows both values. When the option is omitted, `sdd show` uses your saved decorator default and then the bundle fallback. Save a preference with `pnpm sdd defaults set decorators type,id`.
 
+== sdd diagrams
+Examples:
+
+```bash
+pnpm sdd diagrams flows.sdd
+pnpm sdd diagrams flows.sdd --json --details
+```
+
+- Purpose: list the named diagrams declared in an SDD file.
+- Use when: you want to find a diagram's ID or see what content belongs to it.
+- Invocation: `pnpm sdd diagrams <input>`
+- Key inputs: an input `.sdd` file containing named diagrams, such as `flows.sdd`.
+- Common options: `--details` includes member IDs, relationship references, and reasons nodes are included; `--json` writes the list as JSON; `--bundle <manifest>` selects a different bundle for this invocation.
+- Output: each diagram's ID, type, name, and node and relationship counts in terminal output.
+
+The counts describe membership, including nodes brought in as endpoints of assigned relationships. They do not necessarily match what is visible at a particular render detail. If the file has no named diagrams, the command says so.
+
+Use an ID from the list with `pnpm sdd show flows.sdd --diagram DG-001` to render that named diagram. To create a named diagram or assign content to one, use `sdd add`. See [Named Diagrams](../syntax/named_diagrams/index.md) for more about membership.
+
 == sdd compile
 Examples:
 
 ```bash
-pnpm sdd compile bundle/v0.2/examples/outcome_to_ia_trace.sdd
-pnpm sdd compile bundle/v0.2/examples/outcome_to_ia_trace.sdd --out ./outcome.json --diagnostics json
+pnpm sdd compile bundle/v0.2/examples/outcome_to_ia_trace.sdd --bundle bundle/v0.2/manifest.yaml --out ./outcome.json
 ```
 
-- Purpose: compile a source `.sdd` file to canonical graph JSON.
-- Use when: you want machine-readable compiled output, want to inspect the normalized graph shape, or need JSON for another tool.
+Without `--out`, the CLI writes the graph to standard output. Use `pnpm --silent` to keep pnpm's own messages out of the JSON when piping it to another tool:
+
+```bash
+pnpm --silent sdd compile bundle/v0.2/examples/outcome_to_ia_trace.sdd --bundle bundle/v0.2/manifest.yaml
+```
+
+- Purpose: compile the nodes and relationships in an SDD as JSON to export.
+- Use when: you want to use the graph in another tool that likes JSON.
 - Invocation: `pnpm sdd compile <input>`
 - Key inputs: an input `.sdd` file.
-- Output: canonical JSON to `stdout` by default, or to a file when `--out` is provided.
+- Output: JSON to `stdout` by default, or to a file if you use `--out`.
 
-If you are just inspecting the output, `stdout` is often enough. If you want to save or compare the result, use `--out`.
+The first example saves the graph in `outcome.json`. The second prints it in the terminal. If you're piping the output to another tool, `--silent` keeps pnpm's own messages out of the JSON. Use `--diagnostics json` if you want the diagnostics on `stderr` in JSON as well.
+
+If you just want to check your SDD or make a diagram, you can skip `sdd compile`. Both `sdd validate` and `sdd show` read your `.sdd` file and compile it for you.
+
+The compiler checks the syntax of your file and the structure of the graph. Say your dashboard refers to a component you haven't defined yet. `sdd compile` can still export that reference. `sdd validate` applies the selected profile and tells you which component is missing.
+
+Keep your `.sdd` file for editing. The compiler sorts the nodes and relationships and leaves your comments out of the JSON.
 
 == sdd defaults
 See current global defaults:
@@ -195,7 +227,7 @@ pnpm sdd defaults unset profile
 pnpm sdd defaults unset detail
 pnpm sdd defaults unset decorators
 ```
-
+Defaults allow the use of `sdd` CLI without typing these options every time.  
 The default bundle version is `0.2` when no bundle preference is saved. The bundle fallbacks are `simple` validation, `compact` render detail, and `none` decorators. Saved preferences override these fallbacks, and explicit command options override saved preferences for that invocation.
 
 Each setting resolves independently in this order:
@@ -248,12 +280,12 @@ Start with `sdd validate`. Use `simple` for early drafts, then move to `permissi
 pnpm sdd validate bundle/v0.2/examples/outcome_to_ia_trace.sdd --profile simple
 ```
 
-### I Want Structured JSON Output
+### I Want to Export the Design Graph as JSON {#i-want-structured-json-output}
 
-Use `sdd compile`. Print to `stdout` for quick inspection, or use `--out` when you want a saved artifact.
+Use `sdd compile` with `--out` to save the design graph in a file. Here we'll call it `outcome.json`.
 
 ```bash
-pnpm sdd compile bundle/v0.2/examples/outcome_to_ia_trace.sdd --out ./outcome.json
+pnpm sdd compile bundle/v0.2/examples/outcome_to_ia_trace.sdd --bundle bundle/v0.2/manifest.yaml --out ./outcome.json
 ```
 
 ## Practical Notes

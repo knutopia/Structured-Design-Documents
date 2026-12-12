@@ -46,11 +46,11 @@ In [`globalHelpText()`](../../src/cli/program.ts#L1339), remove the initial `sdd
 Replace the [compile description](../../src/cli/program.ts#L1398) with these three paragraphs. Use two newline characters between paragraphs and no hard wraps inside them.
 
 ```text
-Export the nodes and relationships in an SDD document as JSON for inspection, comparison or use in another tool.
+Compiles the nodes and relationships to JSON. Useful for inspection, comparison or use in another tool.
 
-The export checks syntax and graph structure. It does not apply a validation profile. A file can compile even if a relationship points to a missing node.
+While `compile` checks syntax and graph structure, it does not apply a validation profile. A file can compile even if a relationship points to a missing node.
 
-This export is optional. Both `sdd validate` and `sdd show` read the .sdd file directly.
+Note: both `sdd validate` and `sdd show` read the .sdd file directly and perform their own compilation.
 ```
 
 Use these option descriptions only on `compile`. Leave the flag syntax, default value and `--bundle` text intact.
@@ -63,7 +63,7 @@ Use these option descriptions only on `compile`. Leave the flag syntax, default 
 Replace the two entries passed to `examplesBlock` with the following strings, in order. Let the existing formatter add the heading and indentation.
 
 ```text
-sdd compile bundle/v0.2/examples/outcome_to_ia_trace.sdd --bundle bundle/v0.2/manifest.yaml
+sdd compile bundle/v0.2/examples/outcome_to_ia_trace.sdd
 sdd compile bundle/v0.2/examples/outcome_to_ia_trace.sdd --bundle bundle/v0.2/manifest.yaml --out ./outcome.json
 ```
 
@@ -92,13 +92,13 @@ Use [`docs/doc_site/sdd_cli_tools/index.md`](../doc_site/sdd_cli_tools/index.md)
 Replace [the opening paragraph](../doc_site/sdd_cli_tools/index.md#L3) only.
 
 ```md
-Use the `sdd` command-line tool to create and edit `.sdd` files, check them against a validation profile, and generate diagrams. You can also export the design graph as JSON for use in other tools.
+The command-line (CLI) tool `sdd` is the entrypoint for working with `.sdd` files in this repository. Use it to add nodes and relationships, check your SDD against a validation profile, and generate diagrams. If you want to work with the design graph in another tool, you can export it as JSON.
 ```
 
 Replace [the first paragraph under Fastest Path To A Result](../doc_site/sdd_cli_tools/index.md#L19). Keep the SVG and PNG examples.
 
 ```md
-To see your design as a diagram, start with `sdd show`. It checks your `.sdd` file against the selected validation profile and generates a diagram in one command.
+For most people, `sdd show` is the right first command. It validates your `.sdd` file and generates a diagram for the view you choose.
 ```
 
 ### Public Commands At A Glance
@@ -106,14 +106,15 @@ To see your design as a diagram, start with `sdd show`. It checks your `.sdd` fi
 Keep [the existing heading](../doc_site/sdd_cli_tools/index.md#L46). Replace its body up to the next heading, including the five-command count and the two reminders. The six choices below distinguish the diagram inventory from the graph export.
 
 ```md
-- Use `sdd add <document_path>` to create nodes, relationships and named diagrams, or to assign existing content to diagrams.
-- Use `sdd validate <input>` to check a document against a validation profile.
-- Use `sdd show <input> --view <view>` to generate a diagram.
-- Use `sdd diagrams <input>` to list the named diagrams in a document.
-- Use `sdd compile <input>` to export the design graph as JSON for other tools.
-- Use `sdd defaults show`, `sdd defaults set` or `sdd defaults unset` to view or change saved preferences.
+- `sdd add <document_path>`: create nodes, relationships, and named diagrams, or assign existing content
+- `sdd show <input> --view <view>`: create a diagram
+- `sdd validate <input>`: check an SDD against a validation profile
+- `sdd diagrams <input>`: list the named diagrams in an SDD
+- `sdd compile <input>`: export the design graph as JSON for use in another tool
+- `sdd defaults show|set|unset`: inspect or manage persistent CLI preferences, including the default bundle version
 
-Both `sdd validate` and `sdd show` read your `.sdd` file directly. You can skip the JSON export when checking a document or generating diagrams.
+To edit an SDD without getting an LLM involved, remember `sdd add`.
+To make diagrams from SDD, remember `sdd show`.
 ```
 
 ### Show and validate tabs
@@ -131,26 +132,31 @@ Replace [the entire compile tab](../doc_site/sdd_cli_tools/index.md#L158) from i
 
 ````md
 == sdd compile
-
-Use `sdd compile` to export the design graph as JSON. This is useful when you want to inspect the nodes and relationships, compare two versions of a design, or pass the graph to another tool.
-
-**Exporting is optional.** Both `sdd validate` and `sdd show` read your `.sdd` file directly.
-
-**A successful export can still contain a broken reference.** The compiler checks the file's syntax and the structure of the resulting graph. It does not apply a validation profile. For example, a dashboard can refer to a component that the document never defines. Use `sdd validate` to catch that error.
-
-To save the graph to a file, use `--out`.
+Examples:
 
 ```bash
 pnpm sdd compile bundle/v0.2/examples/outcome_to_ia_trace.sdd --bundle bundle/v0.2/manifest.yaml --out ./outcome.json
 ```
 
-Without `--out`, the CLI writes the graph to standard output. Use `pnpm --silent` to keep pnpm's own messages out of the JSON when piping it to another tool.
+Without `--out`, the CLI writes the graph to standard output. Use `pnpm --silent` to keep pnpm's own messages out of the JSON when piping it to another tool:
 
 ```bash
 pnpm --silent sdd compile bundle/v0.2/examples/outcome_to_ia_trace.sdd --bundle bundle/v0.2/manifest.yaml
 ```
 
-`sdd compile` always exports JSON. The `--diagnostics json` option changes how the CLI reports problems on standard error. Keep the original `.sdd` file for editing because the export omits comments and the original order of declarations.
+- Purpose: export the nodes and relationships in an SDD as JSON.
+- Use when: you want to inspect the design graph, compare two versions of a design, or use the graph in another tool.
+- Invocation: `pnpm sdd compile <input>`
+- Key inputs: an input `.sdd` file.
+- Output: JSON to `stdout` by default, or to a file if you use `--out`.
+
+The first example saves the graph in `outcome.json`. The second prints it in the terminal. If you're piping the output to another tool, `--silent` keeps pnpm's own messages out of the JSON. Use `--diagnostics json` if you want the diagnostics on `stderr` in JSON as well.
+
+If you just want to check your SDD or make a diagram, you can skip `sdd compile`. Both `sdd validate` and `sdd show` read your `.sdd` file and compile it for you.
+
+The compiler checks the syntax of your file and the structure of the graph. Say your dashboard refers to a component you haven't defined yet. `sdd compile` can still export that reference. `sdd validate` applies the selected profile and tells you which component is missing.
+
+Keep your `.sdd` file for editing. The compiler sorts the nodes and relationships and leaves your comments out of the JSON.
 ````
 
 ### Suggested Starter Flows
@@ -160,7 +166,7 @@ Replace [the structured JSON subsection](../doc_site/sdd_cli_tools/index.md#L251
 ````md
 ### I Want to Export the Design Graph as JSON {#i-want-structured-json-output}
 
-Use `sdd compile` when another tool needs the nodes and relationships in your design. This example saves them in `outcome.json`.
+Use `sdd compile` with `--out` to save the design graph in a file. Here we'll call it `outcome.json`.
 
 ```bash
 pnpm sdd compile bundle/v0.2/examples/outcome_to_ia_trace.sdd --bundle bundle/v0.2/manifest.yaml --out ./outcome.json
