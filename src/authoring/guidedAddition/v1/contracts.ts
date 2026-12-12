@@ -209,7 +209,7 @@ export type GuidedProgressV1 =
   | { kind: "relationship.choose_node_details"; draft: RelationshipDraftV1 }
   | { kind: "relationship.edit_node_details"; draft: RelationshipDraftV1 }
   | { kind: "relationship.choose_details"; draft: RelationshipDraftV1 }
-  | { kind: "relationship.edit_details"; draft: RelationshipDraftV1 }
+  | { kind: "relationship.edit_details"; draft: RelationshipDraftV1; field_group?: "required" | "additional" }
   | { kind: "relationship.choose_organization"; draft: RelationshipDraftV1 }
   | { kind: "relationship.choose_order"; draft: RelationshipDraftV1; order_context: "nested" | "top_level" }
   | { kind: "relationship.confirm_effect"; draft: RelationshipDraftV1 }

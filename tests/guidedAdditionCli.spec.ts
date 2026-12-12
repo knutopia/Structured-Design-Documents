@@ -471,7 +471,7 @@ describe("sdd add bundle selection", () => {
   for (const version of ["0.1", "0.2"] as const) {
     it(`creates and cancels a new ${version} document with its explicit bundle`, async () => {
       const saved = newTarget(`bundle-${version}-save`);
-      const saveResult = await run(saved, new TranscriptPrompt([/^Place —/, "Save"], inputValues, [false]), [
+      const saveResult = await run(saved, new TranscriptPrompt([...(version === "0.2" ? ["Add a standalone node"] : []), /^Place —/, ...(version === "0.2" ? ["No"] : []), "Save"], inputValues, [false]), [
         "--bundle", manifests[version]
       ]);
       expect(saveResult.exitCode, saveResult.stderr).toBe(0);
@@ -485,7 +485,7 @@ describe("sdd add bundle selection", () => {
       expect(compiled.diagnostics.filter((item) => item.severity === "error")).toEqual([]);
 
       const canceled = newTarget(`bundle-${version}-cancel`);
-      const cancelResult = await run(canceled, new TranscriptPrompt([/^Place —/, "Cancel"], inputValues, [false]), [
+      const cancelResult = await run(canceled, new TranscriptPrompt([...(version === "0.2" ? ["Add a standalone node"] : []), /^Place —/, ...(version === "0.2" ? ["No"] : []), "Cancel"], inputValues, [false]), [
         "--bundle", manifests[version]
       ]);
       expect(cancelResult.exitCode, cancelResult.stderr).toBe(0);
@@ -505,7 +505,7 @@ describe("sdd add bundle selection", () => {
       expect(fs.readFileSync(target.absolute, "utf8")).toBe(original);
 
       const saved = await run(target, new TranscriptPrompt(
-        standaloneRules("Save"), inputValues, [false]
+        (version === "0.2" ? ["Add a standalone node", /^Place —/, "No", "Last position", "Save"] : standaloneRules("Save")), inputValues, [false]
       ), ["--bundle", manifests[version]]);
       expect(saved.exitCode, saved.stderr).toBe(0);
       const text = fs.readFileSync(target.absolute, "utf8");
@@ -517,7 +517,7 @@ describe("sdd add bundle selection", () => {
   it("uses each saved preference and lets an explicit manifest override it", async () => {
     for (const version of ["0.1", "0.2"] as const) {
       const target = newTarget(`global-${version}`);
-      const result = await run(target, new TranscriptPrompt([/^Place —/, "Save"], inputValues, [false]), [], {
+      const result = await run(target, new TranscriptPrompt([...(version === "0.2" ? ["Add a standalone node"] : []), /^Place —/, ...(version === "0.2" ? ["No"] : []), "Save"], inputValues, [false]), [], {
         defaultsConfig: defaults(version)
       });
       expect(result.exitCode, result.stderr).toBe(0);
@@ -525,7 +525,7 @@ describe("sdd add bundle selection", () => {
     }
 
     const overridden = newTarget("global-overridden");
-    const result = await run(overridden, new TranscriptPrompt([/^Place —/, "Save"], inputValues, [false]), [
+    const result = await run(overridden, new TranscriptPrompt(["Add a standalone node", /^Place —/, "No", "Save"], inputValues, [false]), [
       "--bundle", manifests["0.2"]
     ], { defaultsConfig: defaults("0.1") });
     expect(result.exitCode, result.stderr).toBe(0);
@@ -541,7 +541,7 @@ describe("sdd add bundle selection", () => {
     fs.writeFileSync(path.join(isolatedRepo, "package.json"), "{}\n");
     const output: string[] = [];
     const errors: string[] = [];
-    const prompt = new TranscriptPrompt([/^Place —/, "Save"], inputValues, [false]);
+    const prompt = new TranscriptPrompt(["Add a standalone node", /^Place —/, "No", "Save"], inputValues, [false]);
     const result = await runCli([
       "node", "sdd", "add", path.relative(caller, target),
       "--bundle", path.relative(caller, manifests["0.2"])
@@ -565,7 +565,7 @@ describe("sdd add bundle selection", () => {
     expect(catalog.getNodeType("Place")!.form.common_fields.find((field) => field.source === "name")!.label).toBe("Display title");
 
     const target = newTarget("mutated-form");
-    const prompt = new TranscriptPrompt([/^Place —/, "Cancel"], {
+    const prompt = new TranscriptPrompt(["Add a standalone node", /^Place —/, "No", "Cancel"], {
       "New node Display title": "Home",
       "New node Description": "Starting place"
     }, [false]);

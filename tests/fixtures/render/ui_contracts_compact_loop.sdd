@@ -1,0 +1,48 @@
+SDD-TEXT 0.2
+# Regression: a labeled self-loop shares a sequence with a forward and return edge.
+Diagram DG-002 "Ordinary transitions"
+  diagram_type=ui_contracts
+END
+Place P-100 "Article filters"
+  diagrams=DG-002
+  route_or_key=/articles
+  access=public
+  CONTAINS VS-001 diagrams=DG-002
+  CONTAINS VS-002 diagrams=DG-002
+END
+ViewState VS-001 "No product filters"
+  place_id=P-100
+  diagrams=DG-002
+  TRANSITIONS_TO VS-002 [SelectProductLabel] {selectedLabels is not empty} diagrams=DG-002
+END
+ViewState VS-002 "Product-filtered articles"
+  place_id=P-100
+  diagrams=DG-002
+  TRANSITIONS_TO VS-001 [ClearAllOrDeselectLastLabel] {selectedLabels is empty} diagrams=DG-002
+  TRANSITIONS_TO VS-002 [ChangeProductLabels] {selectedLabels remains nonempty}
+END
+# Following scopes make propagation of capacity growth observable.
+Place P-200 "Following scope one"
+  route_or_key=/one
+  access=public
+  CONTAINS VS-200
+END
+Place P-300 "Following scope two"
+  route_or_key=/two
+  access=public
+  CONTAINS VS-300
+END
+Place P-400 "Following scope three"
+  route_or_key=/three
+  access=public
+  CONTAINS VS-400
+END
+ViewState VS-200 "Ready"
+  place_id=P-200
+END
+ViewState VS-300 "Ready"
+  place_id=P-300
+END
+ViewState VS-400 "Ready"
+  place_id=P-400
+END

@@ -10,6 +10,8 @@ import { hasErrors, type Diagnostic } from "../diagnostics/types.js";
 import type { SourceInput } from "../types.js";
 import type { AuthoringWorkspace } from "../authoring/workspace.js";
 import type { ProfileId } from "../authoring/contracts.js";
+import type { ApplyAdditionProposalV2Args, applyAdditionProposalV2 } from "../authoring/additionProposalsV2.js";
+import type { GuidedAdditionRuntimeV2, GuidedAdditionResultV2, GuidedDocumentSnapshotV2, CompletedAdditionProposalV2, GuidedProposalReviewV2 } from "../authoring/guidedAddition/v2/contracts.js";
 import type {
   ApplyAdditionProposalV1Args,
   ApplyAdditionProposalV1Result
@@ -48,6 +50,7 @@ export interface GuidedPromptAdapter {
     message: string;
     choices: GuidedPromptChoice<T>[];
     back?: boolean;
+    defaultIndex?: number;
   }): Promise<T | GuidedBack>;
   input(request: {
     id: string;
@@ -84,6 +87,10 @@ export interface GuidedAdditionCliDeps {
     bundle: Bundle,
     args: ApplyAdditionProposalV1Args
   ) => Promise<ApplyAdditionProposalV1Result>;
+  createGuidedDocumentSnapshotV2?: (bundle: Bundle, input: { document_ref: string; path?: string; text: string }) => GuidedDocumentSnapshotV2;
+  createNewGuidedDocumentSnapshotV2?: (bundle: Bundle, input: GuidedNewDocumentSnapshotInput) => GuidedDocumentSnapshotV2;
+  createGuidedAdditionRuntimeV2?: (bundle: Bundle) => GuidedAdditionRuntimeV2;
+  applyAdditionProposalV2?: (workspace: AuthoringWorkspace, bundle: Bundle, args: ApplyAdditionProposalV2Args) => ReturnType<typeof applyAdditionProposalV2>;
   createGuidedPrompt: () => GuidedPromptAdapter;
   stdout: (content: string) => void;
   stderr: (content: string) => void;
@@ -114,14 +121,14 @@ function parseChoiceIndex(answer: string, choiceCount: number): number | undefin
 export function createReadlineGuidedPrompt(): GuidedPromptAdapter {
   const readline = createInterface({ input, output });
   return {
-    async select<T>(request: { id: string; message: string; choices: GuidedPromptChoice<T>[]; back?: boolean }): Promise<T | GuidedBack> {
+    async select<T>(request: { id: string; message: string; choices: GuidedPromptChoice<T>[]; back?: boolean; defaultIndex?: number }): Promise<T | GuidedBack> {
       if (request.choices.length === 0) throw new Error(`No choices are available for '${request.id}'.`);
       for (;;) {
         output.write(`${request.message}\n${numberedChoiceText(request.choices)}\n`);
-        const promptText = request.back ? "Choose a number (b for back): " : "Choose a number: ";
+        const promptText = request.defaultIndex !== undefined ? `Choose a number (Enter for ${request.choices[request.defaultIndex]!.label}): ` : request.back ? "Choose a number (b for back): " : "Choose a number: ";
         const answer = await readline.question(promptText);
         if (request.back && (answer.trim() === "b" || answer.trim() === "B")) return guidedBack;
-        const index = parseChoiceIndex(answer, request.choices.length);
+        const index = answer.length === 0 ? request.defaultIndex : parseChoiceIndex(answer, request.choices.length);
         if (index !== undefined) return request.choices[index]!.value;
         output.write("Enter one of the listed numbers.\n");
       }
@@ -197,9 +204,10 @@ async function actionForChoicePage(
   deps: GuidedAdditionCliDeps,
   prompt: GuidedPromptAdapter,
   page: GuidedChoicePageV1,
-  back: boolean
+  back: boolean,
+  allowDisclosureBack = false
 ): Promise<GuidedAdditionActionV1 | GuidedBack> {
-  if (isDisclosurePage(page)) {
+  if (isDisclosurePage(page) && !allowDisclosureBack) {
     const answer = await prompt.confirm({ id: page.page_id, message: page.content.title, defaultValue: false });
     const selected = page.choices.find((choice) => disclosureValue(choice) === answer);
     if (!selected) throw new Error(`The guided page '${page.page_id}' did not provide both disclosure choices.`);
@@ -232,36 +240,55 @@ function fieldPromptLabel(field: GuidedFieldDefinitionV1): string {
 async function promptField(
   prompt: GuidedPromptAdapter,
   page: GuidedFormPageV1,
-  field: GuidedFieldDefinitionV1
+  field: GuidedFieldDefinitionV1,
+  labels?: Record<string, string>,
+  previous?: string,
+  restored = false
 ): Promise<string> {
   const label = fieldPromptLabel(field);
   if (field.allowed_values && field.allowed_values.length > 0) {
     const selected = await prompt.select<string>({
       id: `${page.page_id}:${field.field_id}`,
-      message: label,
+      message: previous === undefined ? label : `${label} (previous: ${labels?.[previous] ?? previous})`,
       choices: [
-        ...field.allowed_values.map((value) => ({ value, label: value })),
+        ...(previous !== undefined && field.allowed_values.includes(previous) ? [{ value: previous, label: `Keep ${labels?.[previous] ?? previous}` }] : []),
+        ...field.allowed_values.map((value) => ({ value, label: labels?.[value] ?? value })),
         ...(!field.required ? [{ value: "", label: "Leave blank" }] : [])
       ]
     });
     if (selected === guidedBack) throw new Error("Back is not available on form fields.");
     return selected;
   }
+  if (restored && !field.required && previous !== undefined && previous.length > 0) {
+    const choice = await prompt.select<"keep" | "replace" | "clear">({
+      id: `${page.page_id}:${field.field_id}:restore`,
+      message: `${label} (previous: ${previous})`,
+      choices: [{ value: "keep", label: "Keep" }, { value: "replace", label: "Replace" }, { value: "clear", label: "Clear" }],
+      defaultIndex: 0
+    });
+    if (choice === guidedBack) throw new Error("Back is not available on form fields.");
+    if (choice === "keep") return previous;
+    if (choice === "clear") return "";
+    return prompt.input({ id: `${page.page_id}:${field.field_id}`, message: label });
+  }
+  const defaultValue = restored ? previous : field.suggested_raw_value;
   return prompt.input({
     id: `${page.page_id}:${field.field_id}`,
     message: label,
-    ...(field.suggested_raw_value !== undefined ? { defaultValue: field.suggested_raw_value } : {}),
+    ...(defaultValue !== undefined ? { defaultValue } : {}),
     required: field.required
   });
 }
 
 async function actionForFormPage(
   prompt: GuidedPromptAdapter,
-  page: GuidedFormPageV1
+  page: GuidedFormPageV1,
+  labels?: Record<string, Record<string, string>>,
+  previous?: GuidedFieldValueV1[]
 ): Promise<GuidedAdditionActionV1> {
   const values: GuidedFieldValueV1[] = [];
   for (const field of page.fields) {
-    const rawValue = await promptField(prompt, page, field);
+    const rawValue = await promptField(prompt, page, field, labels?.[field.field_id], previous?.find(v => v.field_id === field.field_id)?.raw_value, previous !== undefined);
     if (rawValue.length > 0 || field.required) {
       values.push({ field_id: field.field_id, value_kind: field.value_kind, raw_value: rawValue });
     }
@@ -333,6 +360,80 @@ async function saveProposal(
   }
 }
 
+async function saveProposalV2(deps: GuidedAdditionCliDeps, prompt: GuidedPromptAdapter, workspace: AuthoringWorkspace, bundle: Bundle, proposal: CompletedAdditionProposalV2, review: GuidedProposalReviewV2, canBack: boolean): Promise<number | GuidedBack> {
+  const apply = deps.applyAdditionProposalV2!;
+  for (;;) {
+    deps.stdout(`${review.title}\n${review.lines.map((line) => `  ${line}`).join("\n")}\n\n`);
+    const decision = await prompt.select<"save" | "cancel" | "back">({ id: "save_or_cancel", message: "Save these changes?", choices: [{ value: "save", label: "Save" }, { value: "cancel", label: "Cancel" }, ...(canBack ? [{ value: "back" as const, label: "Go back" }] : [])] });
+    if (decision === "back" || decision === guidedBack) return guidedBack;
+    if (decision !== "save") { deps.stdout("Canceled. No changes were made.\n"); return 0; }
+    const dry = await apply(workspace, bundle, { proposal, mode: "dry_run", validate_profile: getGuidedAdditionDefaultDisplayProfileId(bundle) as ProfileId });
+    if (dry.kind === "sdd-addition-proposal-no-change") { deps.stdout("Nothing needs saving.\n"); return 0; }
+    if (dry.status === "rejected" || hasErrors(dry.diagnostics)) { writeDiagnostics(deps, dry.diagnostics); return 1; }
+    let token: string | undefined;
+    if (dry.warning_review) {
+      deps.stdout(`${dry.warning_review.title}\n${dry.warning_review.lines.map((line) => `  ${line}`).join("\n")}\n\n`);
+      const choice = await prompt.select<"save_anyway" | "go_back">({ id: "save_anyway", message: "Save anyway?", choices: [{ value: "save_anyway", label: "Save anyway" }, { value: "go_back", label: "Go back" }] });
+      if (choice !== "save_anyway") continue;
+      token = dry.warning_review.acceptance_token;
+    }
+    const saved = await apply(workspace, bundle, { proposal, mode: "commit", validate_profile: getGuidedAdditionDefaultDisplayProfileId(bundle) as ProfileId, ...(token ? { accepted_warning_token: token } : {}) });
+    if (saved.kind === "sdd-addition-proposal-no-change") { deps.stdout("Nothing needs saving.\n"); return 0; }
+    if (saved.status === "rejected" || hasErrors(saved.diagnostics)) { writeDiagnostics(deps, saved.diagnostics); return 1; }
+    deps.stdout(`Saved ${path.basename(proposal.document_context.document_ref)}.\n`); return 0;
+  }
+}
+
+async function runV2(deps: GuidedAdditionCliDeps, prompt: GuidedPromptAdapter, workspace: AuthoringWorkspace, bundle: Bundle, snapshot: GuidedDocumentSnapshotV2, nodeId?: string): Promise<number> {
+  const runtime = deps.createGuidedAdditionRuntimeV2!(bundle);
+  const anchor = exactAnchor(snapshot.base, nodeId);
+  let result: GuidedAdditionResultV2 = runtime.begin(snapshot, { workflow_version: "2.0", ...(anchor ? { anchor } : {}) });
+  const history: GuidedAdditionResultV2[] = [];
+  const drafts = new Map<string, GuidedFieldValueV1[]>();
+  let restoredForm = false;
+  const back = () => {
+    result = runtime.restore(snapshot, history.pop()!, result.state);
+    restoredForm = result.kind === "sdd-guided-addition-step" && result.page.kind === "ordinary" && "fields" in result.page.page;
+  };
+  for (;;) {
+    if (result.kind === "sdd-guided-addition-no-change") { deps.stdout("Nothing needs saving.\n"); return 0; }
+    if (result.kind === "sdd-guided-addition-complete") {
+      const saved = await saveProposalV2(deps, prompt, workspace, bundle, result.proposal, result.review, history.length > 0);
+      if (saved !== guidedBack) return saved;
+      back();
+      continue;
+    }
+    const page = result.page;
+    if (page.kind === "choice") {
+      const selected = await prompt.select({ id: page.page_id, message: [page.title, ...page.lines].join("\n"), choices: page.choices.map(choice => ({ value: choice, label: choice.display, ...(choice.description ? { description: choice.description } : {}) })), back: history.length > 0 });
+      if (selected === guidedBack) { back(); continue; }
+      if (runtime.discardFormDrafts(selected.action)) drafts.clear();
+      history.push(result); result = runtime.advance(snapshot, result.state, selected.action); continue;
+    }
+    if (restoredForm && "fields" in page.page) {
+      const choice = await prompt.select<"edit" | "back" | "cancel">({ id: "revisit_form", message: "Return to this form?", choices: [{ value: "edit", label: "Edit the form" }, ...(history.length ? [{ value: "back" as const, label: "Go back" }] : []), { value: "cancel", label: "Cancel" }] });
+      restoredForm = false;
+      if (choice === "cancel") { deps.stdout("Canceled. No changes were made.\n"); return 0; }
+      if (choice === "back" || choice === guidedBack) { back(); continue; }
+    }
+    const action = "fields" in page.page ? await actionForFormPage(prompt, page.page, page.value_labels, drafts.get(page.page.page_id)) : await actionForChoicePage(deps, prompt, page.page, history.length > 0, page.prefer_choice_prompt);
+    if (action === guidedBack) { back(); continue; }
+    try {
+      const next = runtime.advance(snapshot, result.state, { kind: "ordinary", action });
+      if (runtime.discardFormDrafts({ kind: "ordinary", action })) drafts.clear();
+      if ("fields" in page.page && (action.kind === "submit_new_node_fields" || action.kind === "submit_relationship_fields")) drafts.set(page.page.page_id, action.values);
+      history.push(result); result = next;
+    } catch (error) {
+      if (!(error instanceof GuidedAdditionV1DomainError) || !("fields" in page.page) || (action.kind !== "submit_new_node_fields" && action.kind !== "submit_relationship_fields")) throw error;
+      drafts.set(page.page.page_id, action.values);
+      writeDiagnostics(deps, error.diagnostics);
+      const correction = await prompt.select<"correct" | "back" | "cancel">({ id: "correct_form", message: "What would you like to do?", choices: [{ value: "correct", label: "Correct the form" }, ...(history.length ? [{ value: "back" as const, label: "Go back" }] : []), { value: "cancel", label: "Cancel" }] });
+      if (correction === "cancel" || correction === guidedBack) { deps.stdout("Canceled. No changes were made.\n"); return 0; }
+      if (correction === "back") back();
+    }
+  }
+}
+
 export async function runGuidedAdditionCommand(
   deps: GuidedAdditionCliDeps,
   documentPath: string,
@@ -352,6 +453,18 @@ export async function runGuidedAdditionCommand(
       explicitBundlePath,
       repoRoot
     );
+    if (deps.createGuidedDocumentSnapshotV2 && deps.createNewGuidedDocumentSnapshotV2 && deps.createGuidedAdditionRuntimeV2 && deps.applyAdditionProposalV2) {
+      let snapshotV2: GuidedDocumentSnapshotV2;
+      try {
+        const source = await deps.readSourceInput(absoluteDocumentPath);
+        snapshotV2 = deps.createGuidedDocumentSnapshotV2(bundle, { document_ref: publicPath, path: publicPath, text: source.text });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        snapshotV2 = deps.createNewGuidedDocumentSnapshotV2(bundle, { document_ref: publicPath, path: publicPath });
+        deps.stdout(`Creating new file ${path.basename(publicPath)}.\n\n`);
+      }
+      return await runV2(deps, prompt, workspace, bundle, snapshotV2, options.node);
+    }
     let snapshot: GuidedDocumentSnapshot;
     try {
       const source = await deps.readSourceInput(absoluteDocumentPath);

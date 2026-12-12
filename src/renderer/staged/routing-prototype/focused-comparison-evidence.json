@@ -1,0 +1,411 @@
+{
+  "question": "Can the existing compact-loop construction coexist with the fixed working DG-002 pair?",
+  "verdict": "Compact loop accepted for this captured region. Full-sheet capacity/reflow and arbitrary graphs are not established.",
+  "sources": {
+    "captures": {
+      "path": "evidence.json",
+      "sha256": "2585f163e75275536713e39d25523ecb4d04711e286f0d3359c55dafba164061"
+    },
+    "visualReference": {
+      "path": "docs/ia_place_map_hardening/manual_review_2_evidence/self-loop.compact.svg",
+      "sha256": "9b6e0fab213499ae6eddb92e09c65a3fddcf7e166ed22caae2e7921bc21d2567",
+      "positionedSceneSha256": "14d5c1dd44c9c7a13af4d8fbe4c018d845da26913e006c74de251b26b67a6ea8",
+      "connectorCount": 5,
+      "findings": []
+    },
+    "namedSvg": {
+      "path": "dg002.svg",
+      "sha256": "a08efd7df26bc6d44e85c91a55e94cdd32b366c3bd8844b0a0fc12550c8da76d"
+    },
+    "document": "aeb_help_center_de_astra.sdd",
+    "documentSha256": "2403cb8aa57b17e54af5e68fe3e908fc3a98d0a9cf84c2098396370f12ae3bf7"
+  },
+  "allocation": {
+    "departure": 123.5,
+    "arrival": 100.5
+  },
+  "depth": 17,
+  "pitch": 23,
+  "clearance": 17,
+  "selectedSide": "south",
+  "enlargement": 80,
+  "trials": [
+    {
+      "side": "south",
+      "allocation": {
+        "departure": 123.5,
+        "arrival": 100.5
+      },
+      "enlargement": 80,
+      "cost": [
+        0,
+        6,
+        80,
+        0,
+        1138.8
+      ],
+      "accepted": true,
+      "violations": [],
+      "labelProblems": [],
+      "markerProblems": []
+    },
+    {
+      "side": "north",
+      "allocation": {
+        "departure": 123.5,
+        "arrival": 100.5
+      },
+      "enlargement": 0,
+      "cost": [
+        0,
+        6,
+        0,
+        1,
+        1138.8
+      ],
+      "accepted": false,
+      "violations": [
+        {
+          "kind": "node_intersection",
+          "message": "Connector \"scope:P-360005333058:sequence:primary:relationship:source-edge-db9fc94be9b3f3c02ff880eef65d6215b0193d7d7b51ee55a5c2863c17134df7-0\" segment 2 intersects non-endpoint box \"label:scope:P-360005333058:sequence:primary:relationship:%5B%22VS-002%22%2C%22TRANSITIONS_TO%22%2C%22VS-002%22%5D:0\".",
+          "connectorIds": [
+            "scope:P-360005333058:sequence:primary:relationship:source-edge-db9fc94be9b3f3c02ff880eef65d6215b0193d7d7b51ee55a5c2863c17134df7-0"
+          ],
+          "segmentIds": [
+            "scope:P-360005333058:sequence:primary:relationship:source-edge-db9fc94be9b3f3c02ff880eef65d6215b0193d7d7b51ee55a5c2863c17134df7-0\u0000validation\u0000run-2"
+          ],
+          "routeSegmentIndexes": [
+            2
+          ],
+          "boxId": "label:scope:P-360005333058:sequence:primary:relationship:%5B%22VS-002%22%2C%22TRANSITIONS_TO%22%2C%22VS-002%22%5D:0"
+        }
+      ],
+      "labelProblems": [
+        {
+          "connectorId": "scope:P-360005333058:sequence:primary:relationship:%5B%22VS-002%22%2C%22TRANSITIONS_TO%22%2C%22VS-002%22%5D:0",
+          "kind": "ambiguous",
+          "obstacleId": "scope:P-360005333058:sequence:primary:relationship:source-edge-db9fc94be9b3f3c02ff880eef65d6215b0193d7d7b51ee55a5c2863c17134df7-0"
+        },
+        {
+          "connectorId": "scope:P-360005333058:sequence:primary:relationship:%5B%22VS-002%22%2C%22TRANSITIONS_TO%22%2C%22VS-002%22%5D:0",
+          "kind": "connector",
+          "obstacleId": "scope:P-360005333058:sequence:primary:relationship:source-edge-db9fc94be9b3f3c02ff880eef65d6215b0193d7d7b51ee55a5c2863c17134df7-0"
+        }
+      ],
+      "markerProblems": []
+    }
+  ],
+  "context": {
+    "connectors": [
+      {
+        "id": "scope:P-360005333058:sequence:primary:relationship:source-edge-30a4fe25230ac73d1786ede6bc65d3773d981c9bceb4c791d267b91c6aeed023-0",
+        "priority": 0,
+        "source": {
+          "nodeId": "occurrence:%5B%22scope%3AP-360005333058%22%2C%22sequence%22%2C%22scope%3AP-360005333058%3Asequence%3Aprimary%22%2C%22VS-001%22%5D",
+          "side": "east",
+          "minLeg": 12,
+          "point": {
+            "x": 274,
+            "y": 5826.5
+          }
+        },
+        "target": {
+          "nodeId": "occurrence:%5B%22scope%3AP-360005333058%22%2C%22sequence%22%2C%22scope%3AP-360005333058%3Asequence%3Aprimary%22%2C%22VS-002%22%5D",
+          "side": "west",
+          "minLeg": 12,
+          "point": {
+            "x": 472.9,
+            "y": 5826.5
+          }
+        },
+        "route": {
+          "style": "orthogonal",
+          "points": [
+            {
+              "x": 274,
+              "y": 5826.5
+            },
+            {
+              "x": 472.9,
+              "y": 5826.5
+            }
+          ]
+        }
+      },
+      {
+        "id": "scope:P-360005333058:sequence:primary:relationship:source-edge-db9fc94be9b3f3c02ff880eef65d6215b0193d7d7b51ee55a5c2863c17134df7-0",
+        "priority": 1,
+        "source": {
+          "nodeId": "occurrence:%5B%22scope%3AP-360005333058%22%2C%22sequence%22%2C%22scope%3AP-360005333058%3Asequence%3Aprimary%22%2C%22VS-002%22%5D",
+          "side": "east",
+          "minLeg": 12,
+          "point": {
+            "x": 696.9,
+            "y": 5826.5
+          }
+        },
+        "target": {
+          "nodeId": "occurrence:%5B%22scope%3AP-360005333058%22%2C%22sequence%22%2C%22scope%3AP-360005333058%3Asequence%3Aprimary%22%2C%22VS-001%22%5D",
+          "side": "west",
+          "minLeg": 12,
+          "point": {
+            "x": 50,
+            "y": 5826.5
+          }
+        },
+        "route": {
+          "style": "orthogonal",
+          "points": [
+            {
+              "x": 696.9,
+              "y": 5826.5
+            },
+            {
+              "x": 714.9,
+              "y": 5826.5
+            },
+            {
+              "x": 714.9,
+              "y": 5744.5
+            },
+            {
+              "x": 32,
+              "y": 5744.5
+            },
+            {
+              "x": 32,
+              "y": 5826.5
+            },
+            {
+              "x": 50,
+              "y": 5826.5
+            }
+          ]
+        }
+      },
+      {
+        "id": "scope:P-360005333058:sequence:primary:relationship:%5B%22VS-002%22%2C%22TRANSITIONS_TO%22%2C%22VS-002%22%5D:0",
+        "priority": 2,
+        "source": {
+          "nodeId": "occurrence:%5B%22scope%3AP-360005333058%22%2C%22sequence%22%2C%22scope%3AP-360005333058%3Asequence%3Aprimary%22%2C%22VS-002%22%5D",
+          "side": "south",
+          "minLeg": 12,
+          "point": {
+            "x": 596.4,
+            "y": 5853
+          }
+        },
+        "target": {
+          "nodeId": "occurrence:%5B%22scope%3AP-360005333058%22%2C%22sequence%22%2C%22scope%3AP-360005333058%3Asequence%3Aprimary%22%2C%22VS-002%22%5D",
+          "side": "south",
+          "minLeg": 12,
+          "point": {
+            "x": 573.4,
+            "y": 5853
+          }
+        },
+        "route": {
+          "style": "orthogonal",
+          "points": [
+            {
+              "x": 596.4,
+              "y": 5853
+            },
+            {
+              "x": 596.4,
+              "y": 5870
+            },
+            {
+              "x": 573.4,
+              "y": 5870
+            },
+            {
+              "x": 573.4,
+              "y": 5853
+            }
+          ]
+        }
+      }
+    ],
+    "boxes": [
+      {
+        "id": "occurrence:%5B%22scope%3AP-360005333058%22%2C%22sequence%22%2C%22scope%3AP-360005333058%3Asequence%3Aprimary%22%2C%22VS-001%22%5D",
+        "x": 50,
+        "y": 5800,
+        "width": 224,
+        "height": 53
+      },
+      {
+        "id": "occurrence:%5B%22scope%3AP-360005333058%22%2C%22sequence%22%2C%22scope%3AP-360005333058%3Asequence%3Aprimary%22%2C%22VS-002%22%5D",
+        "x": 472.9,
+        "y": 5800,
+        "width": 224,
+        "height": 53
+      }
+    ],
+    "blockers": [
+      {
+        "id": "label:scope:P-360005333058:sequence:primary:relationship:source-edge-30a4fe25230ac73d1786ede6bc65d3773d981c9bceb4c791d267b91c6aeed023-0",
+        "x": 286,
+        "y": 5778.5,
+        "width": 174.9,
+        "height": 36,
+        "clearance": 1
+      },
+      {
+        "id": "label:scope:P-360005333058:sequence:primary:relationship:source-edge-db9fc94be9b3f3c02ff880eef65d6215b0193d7d7b51ee55a5c2863c17134df7-0",
+        "x": 282.544,
+        "y": 5696.5,
+        "width": 181.812,
+        "height": 36,
+        "clearance": 1
+      },
+      {
+        "id": "label:scope:P-360005333058:sequence:primary:relationship:%5B%22VS-002%22%2C%22TRANSITIONS_TO%22%2C%22VS-002%22%5D:0",
+        "x": 511.02799999999996,
+        "y": 5882,
+        "width": 147.744,
+        "height": 50,
+        "clearance": 1
+      },
+      {
+        "x": 462.9,
+        "y": 5820.5,
+        "width": 12,
+        "height": 12,
+        "id": "scope:P-360005333058:sequence:primary:relationship:source-edge-30a4fe25230ac73d1786ede6bc65d3773d981c9bceb4c791d267b91c6aeed023-0:end:marker",
+        "clearance": 1.5,
+        "appliesToConnectorIds": [
+          "scope:P-360005333058:sequence:primary:relationship:source-edge-db9fc94be9b3f3c02ff880eef65d6215b0193d7d7b51ee55a5c2863c17134df7-0",
+          "scope:P-360005333058:sequence:primary:relationship:%5B%22VS-002%22%2C%22TRANSITIONS_TO%22%2C%22VS-002%22%5D:0"
+        ]
+      },
+      {
+        "x": 40,
+        "y": 5820.5,
+        "width": 12,
+        "height": 12,
+        "id": "scope:P-360005333058:sequence:primary:relationship:source-edge-db9fc94be9b3f3c02ff880eef65d6215b0193d7d7b51ee55a5c2863c17134df7-0:end:marker",
+        "clearance": 1.5,
+        "appliesToConnectorIds": [
+          "scope:P-360005333058:sequence:primary:relationship:source-edge-30a4fe25230ac73d1786ede6bc65d3773d981c9bceb4c791d267b91c6aeed023-0",
+          "scope:P-360005333058:sequence:primary:relationship:%5B%22VS-002%22%2C%22TRANSITIONS_TO%22%2C%22VS-002%22%5D:0"
+        ]
+      },
+      {
+        "x": 567.4,
+        "y": 5851,
+        "width": 12,
+        "height": 12,
+        "id": "scope:P-360005333058:sequence:primary:relationship:%5B%22VS-002%22%2C%22TRANSITIONS_TO%22%2C%22VS-002%22%5D:0:end:marker",
+        "clearance": 1.5,
+        "appliesToConnectorIds": [
+          "scope:P-360005333058:sequence:primary:relationship:source-edge-30a4fe25230ac73d1786ede6bc65d3773d981c9bceb4c791d267b91c6aeed023-0",
+          "scope:P-360005333058:sequence:primary:relationship:source-edge-db9fc94be9b3f3c02ff880eef65d6215b0193d7d7b51ee55a5c2863c17134df7-0"
+        ]
+      }
+    ],
+    "bounds": {
+      "minX": 16,
+      "minY": 5650.5,
+      "maxX": 730.9,
+      "maxY": 5949
+    },
+    "policy": {
+      "minSeparation": 16,
+      "epsilon": 0.5,
+      "minTerminalLeg": 12,
+      "maxExpansionPasses": 4,
+      "crossingTreatment": "forbid"
+    }
+  },
+  "labels": [
+    {
+      "id": "scope:P-360005333058:sequence:primary:relationship:source-edge-30a4fe25230ac73d1786ede6bc65d3773d981c9bceb4c791d267b91c6aeed023-0",
+      "lines": [
+        "[SelectProductLabel]",
+        "{selectedLabels is not empty}"
+      ],
+      "width": 174.9,
+      "height": 36,
+      "lineHeight": 14,
+      "textStyleRole": "edge_label",
+      "x": 286,
+      "y": 5778.5
+    },
+    {
+      "id": "scope:P-360005333058:sequence:primary:relationship:source-edge-db9fc94be9b3f3c02ff880eef65d6215b0193d7d7b51ee55a5c2863c17134df7-0",
+      "lines": [
+        "[ClearAllOrDeselectLastLabel]",
+        "{selectedLabels is empty}"
+      ],
+      "width": 181.812,
+      "height": 36,
+      "lineHeight": 14,
+      "textStyleRole": "edge_label",
+      "x": 282.544,
+      "y": 5696.5
+    },
+    {
+      "id": "scope:P-360005333058:sequence:primary:relationship:%5B%22VS-002%22%2C%22TRANSITIONS_TO%22%2C%22VS-002%22%5D:0",
+      "lines": [
+        "[ChangeProductLabels]",
+        "{selectedLabels remains",
+        "nonempty}"
+      ],
+      "width": 147.744,
+      "height": 50,
+      "lineHeight": 14,
+      "textStyleRole": "edge_label",
+      "x": 511.02799999999996,
+      "y": 5882
+    }
+  ],
+  "markerBoxes": [
+    {
+      "id": "scope:P-360005333058:sequence:primary:relationship:source-edge-30a4fe25230ac73d1786ede6bc65d3773d981c9bceb4c791d267b91c6aeed023-0",
+      "x": 462.9,
+      "y": 5820.5,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "id": "scope:P-360005333058:sequence:primary:relationship:source-edge-db9fc94be9b3f3c02ff880eef65d6215b0193d7d7b51ee55a5c2863c17134df7-0",
+      "x": 40,
+      "y": 5820.5,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "id": "scope:P-360005333058:sequence:primary:relationship:%5B%22VS-002%22%2C%22TRANSITIONS_TO%22%2C%22VS-002%22%5D:0",
+      "x": 567.4,
+      "y": 5851,
+      "width": 12,
+      "height": 12
+    }
+  ],
+  "validation": {
+    "completeRouteViolations": [],
+    "labelMarkerConflicts": [],
+    "labelAssociationProblems": [],
+    "markerProblems": [],
+    "sameSide": true,
+    "negativeTraversal": true,
+    "pairUnchanged": true,
+    "cardDimensionsUnchanged": true
+  },
+  "crop": {
+    "translation": {
+      "dx": -16,
+      "dy": -5650.5
+    },
+    "width": 714.9,
+    "heights": [
+      243,
+      227,
+      298.5
+    ],
+    "unitsPerPixel": 1
+  },
+  "artifactSha256": "3b79c13897e4e06e1462beed96acb4d3593e3c8dbbe5c33eb0ab82bf337eeba1"
+}

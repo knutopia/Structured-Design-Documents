@@ -1,3 +1,4 @@
+import { buildGuidedV2Metadata } from "./contractMetadataV2.js";
 import type {
   ContractBindingSpec,
   ContractConstraintSpec,
@@ -1609,7 +1610,27 @@ const contractSubjectDetailSchema = objectSchema(
 
 const CONTRACT_PURPOSES: readonly ContractPurpose[] = ["request"];
 
+const V2 = buildGuidedV2Metadata({
+  snapshot: guidedDocumentSnapshotSchema,
+  nodeRef: guidedExistingNodeRefSchema,
+  endpoint: endpointTripleSchema,
+  node: proposedNodeSchema,
+  nodeReference: guidedNodeRefSchema,
+  field: guidedFieldValueSchema,
+  organization: semanticNodeOrganizationSchema,
+  effect: materialEffectSchema,
+  proposal: completedAdditionProposalSchema,
+  state: guidedAdditionStateSchema,
+  action: guidedAdditionActionSchema,
+  choicePage: guidedChoicePageSchema,
+  formPage: guidedFormPageSchema,
+  diagnostic: diagnosticSchema,
+  changeSet: changeSetResultSchema,
+  createdTarget: createdTargetSchema
+});
+
 const SHAPES: readonly ContractShapeDescriptor[] = [
+  ...V2.shapes,
   {
     shape_id: "shared.shape.list_diagrams_args", summary: "Inspect derived named-diagram inventories in one document.",
     schema_format: "json_schema_2020_12", schema: objectSchema({ path: stringSchema(), details: booleanSchema() }, ["path"]), stability: "stable"
@@ -2184,7 +2205,8 @@ const SUBJECTS: readonly ContractSubjectDescriptor[] = [
     output_shape_id: "shared.shape.apply_addition_proposal_result",
     detail_modes: ["static", "bundle_resolved"],
     has_deep_introspection: true
-  }
+  },
+  ...V2.subjects
 ] as const;
 
 function createRequestBodySpec(topLevelShape: HelperRequestBodySpec["top_level_shape"]): HelperRequestBodySpec {
@@ -2214,6 +2236,7 @@ const REQUEST_INVOCATIONS = new Map<ContractSubjectId, string>([
 ]);
 
 const CONSTRAINTS: readonly ContractConstraintSpec[] = [
+  ...V2.constraints,
   {
     constraint_id: "shared.constraint.authoring_intent.anchor_required_for_before_after",
     applies_to_shape_id: "shared.shape.apply_authoring_intent_args",
@@ -2540,6 +2563,7 @@ const CONSTRAINTS: readonly ContractConstraintSpec[] = [
 ] as const;
 
 const BINDINGS: readonly ContractBindingSpec[] = [
+  ...V2.bindings,
   {
     binding_id: "shared.binding.create_document.version",
     applies_to_shape_id: "shared.shape.create_document_args",

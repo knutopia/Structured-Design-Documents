@@ -1,4 +1,4 @@
-import { cloneViewMetadata } from "./contracts.js";
+import { cloneViewMetadata, cloneEdgeViewMetadata } from "./contracts.js";
 import type {
   ChromeSpec,
   EdgeMarkers,
@@ -109,6 +109,7 @@ function roundMetric(value: number): number {
 function cloneLayoutIntent(layout: LayoutIntent): LayoutIntent {
   return {
     ...layout,
+    ...(layout.gapAfter ? { gapAfter: { ...layout.gapAfter } } : {}),
     ...(layout.pack ? { pack: { ...layout.pack, eligibleItemIds: [...layout.pack.eligibleItemIds] } } : {}),
     ...(layout.slots ? { slots: { ...layout.slots } } : {}),
     ...(layout.grid
@@ -416,7 +417,7 @@ function layoutLinearContainer(
   let mainOffset = 0;
   let maxResolvedCross = 0;
 
-  for (const child of children) {
+  for (const [index, child] of children.entries()) {
     if (stretchContainers && child.kind === "container") {
       resizeContainerCrossAxis(child, direction, maxCross, context);
     }
@@ -435,11 +436,12 @@ function layoutLinearContainer(
       child.y = roundMetric(mainOffset);
     }
 
-    mainOffset += (container.resolvedSlotHeight ?? childMain) + gap;
+    mainOffset += (container.resolvedSlotHeight ?? childMain)
+      + (index < children.length - 1 ? container.layout.gapAfter?.[child.id] ?? gap : 0);
     maxResolvedCross = Math.max(maxResolvedCross, childCross);
   }
 
-  const mainSize = roundMetric(mainOffset - gap);
+  const mainSize = roundMetric(mainOffset);
   const crossSize = roundMetric(maxResolvedCross);
 
   return direction === "horizontal"
@@ -467,6 +469,9 @@ async function layoutStackContainer(
       const budget = Math.max(
         ...children.filter(child => !eligible.has(child.id)).map(child => child.width),
         ...packedChildren.map(child => child.width),
+        ...(container.layout.pack.fitContent
+          ? [resolveContainerHeaderWidth(container.headerContent, container.chrome) - container.chrome.padding.left - container.chrome.padding.right]
+          : []),
         ...(siblingWidthBudget === undefined ? [] : [siblingWidthBudget - container.chrome.padding.left - container.chrome.padding.right])
       );
       const gap = Math.max(0, container.layout.pack.gap);
@@ -491,6 +496,7 @@ async function layoutStackContainer(
       }
       flush();
       let y = 0;
+      let occupiedWidth = 0;
       rows.forEach((row, rowIndex) => {
         let x = 0;
         const rowHeight = Math.max(...row.map(child => child.height));
@@ -499,9 +505,13 @@ async function layoutStackContainer(
           child.y = roundMetric(y);
           x += child.width + (childIndex < row.length - 1 ? gap : 0);
         });
+        occupiedWidth = Math.max(occupiedWidth, x);
         y += rowHeight + (rowIndex < rows.length - 1 ? gap : 0);
       });
-      return { contentWidth: roundMetric(budget), contentHeight: roundMetric(Math.max(0, y)) };
+      return {
+        contentWidth: roundMetric(container.layout.pack.fitContent ? occupiedWidth : budget),
+        contentHeight: roundMetric(Math.max(0, y))
+      };
     }
   }
   return layoutLinearContainer(container, children, context, {
@@ -1463,6 +1473,10 @@ function positionMeasuredEdge(
     id: edge.id,
     role: edge.role,
     classes: [...edge.classes],
+    ...(root.viewMetadata?.uiContracts?.routing ? {
+      ...(edge.ownerContainerId ? { ownerContainerId: edge.ownerContainerId } : {}),
+      ...(edge.viewMetadata ? { viewMetadata: cloneEdgeViewMetadata(edge.viewMetadata) } : {})
+    } : {}),
     from: positionedFrom,
     to: positionedTo,
     route,
@@ -1524,6 +1538,7 @@ export async function positionMeasuredSceneBeforeRouting(
     viewId: measuredScene.viewId,
     detailId: measuredScene.detailId,
     themeId: measuredScene.themeId,
+    ...(measuredScene.root.viewMetadata?.uiContracts?.routing ? { uiAcceptancePolicy: structuredClone(measuredScene.root.viewMetadata.uiContracts.routing) } : {}),
     root: laidOut.root,
     edges: [],
     decorations: [],
@@ -1534,32 +1549,51 @@ export async function positionMeasuredSceneBeforeRouting(
 
 export async function positionMeasuredScene(measuredScene: MeasuredScene): Promise<PositionedScene> {
   const laidOut = await layoutMeasuredSceneRoot(measuredScene);
-  const root = laidOut.root;
+  return positionMeasuredEdgesAgainstRoot(measuredScene, {
+    viewId: measuredScene.viewId,
+    detailId: measuredScene.detailId,
+    themeId: measuredScene.themeId,
+    root: laidOut.root,
+    edges: [],
+    decorations: [],
+    diagnostics: laidOut.diagnostics,
+    paintOrder: [...PAINT_ORDER]
+  }, laidOut.routeHints, laidOut.ownerContainerByEdgeId);
+}
+
+/** Shared route seeds against already positioned geometry, without repeating layout. */
+export function positionMeasuredEdgesAgainstRoot(
+  measuredScene: MeasuredScene,
+  scene: PositionedScene,
+  routeHints: ReadonlyMap<string, Point[]> = new Map(),
+  ownerContainerByEdgeId?: ReadonlyMap<string, string>
+): PositionedScene {
+  const root = scene.root;
+  const diagnostics = [...scene.diagnostics];
+  if (!ownerContainerByEdgeId) {
+    const measuredItemIndex = new Map<string, MeasuredItemIndexEntry>();
+    buildMeasuredItemIndex(measuredScene.root, undefined, [], measuredItemIndex);
+    ownerContainerByEdgeId = buildOwnedEdgesByContainer(measuredScene.edges, measuredItemIndex, root.id).ownerContainerByEdgeId;
+  }
   const index = buildPositionedIndex(root);
-  const routeHints = new Map(laidOut.routeHints);
   const sharedRouteOffsets = buildSharedRouteOffsets(measuredScene.edges);
-  const contractLabelLanes = buildContractLabelLaneAssignments(measuredScene.edges, index, laidOut.diagnostics);
+  const contractLabelLanes = buildContractLabelLaneAssignments(measuredScene.edges, index, diagnostics);
   const edges = measuredScene.edges.map((edge) =>
     positionMeasuredEdge(
       edge,
       root,
       index,
-      laidOut.ownerContainerByEdgeId,
+      ownerContainerByEdgeId,
       routeHints,
       sharedRouteOffsets,
       contractLabelLanes,
-      laidOut.diagnostics
+      diagnostics
     )
   );
 
   return {
-    viewId: measuredScene.viewId,
-    detailId: measuredScene.detailId,
-    themeId: measuredScene.themeId,
-    root,
+    ...scene,
     edges,
-    decorations: [],
-    diagnostics: sortRendererDiagnostics(laidOut.diagnostics),
-    paintOrder: [...PAINT_ORDER]
+    diagnostics: sortRendererDiagnostics(diagnostics)
   };
 }

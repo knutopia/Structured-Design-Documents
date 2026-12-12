@@ -60,6 +60,15 @@ Elk documentation: https://eclipse.dev/elk/reference.html
   `TMPDIR=/tmp pnpm sdd --help`
   `TMPDIR=/tmp pnpm sdd show bundle/v0.1/examples/outcome_to_ia_trace.sdd --view ia_place_map`
 
+## Test Document Inputs
+
+- Default tests must load SDD documents from versioned canonical examples or
+  test-owned fixtures under tests/fixtures. Use small constructed inputs for
+  isolated behavior. Root documents, and files in real_world_exploratio/ and in docs/ are mutable user work and must not become default-suite dependencies.
+- Keep historical document/capture replays opt-in. The literal-input guard in
+  tests/testDocumentInputs.spec.ts follows local test imports; review computed
+  paths as well when adding fixture loaders.
+
 ## Known Environment Quirk
 
 - In this WSL setup, default temp resolution may point at `/mnt/c/TEMP`, which can fail with `EACCES`.
@@ -77,7 +86,9 @@ Much project documentation exists in the documentation website of the project at
 
 When updating documentation, treat the website as user-facing amd human-readable. Restrict technical detail to what is necessary to understand a feature. Resist the temptation to dump contract- and state details in the website. Technical structure belongs into README files and topic-specific documentation folders outside the website.
 
-## CLI Defaults
+## CLI Use & Defaults
+
+When the user refers to an SDD command that you do not recognize, check the project CLI first by running TMPDIR=/tmp pnpm sdd --help from the repo root. Treat names like sdd-add as possible subcommand shorthand and verify with TMPDIR=/tmp pnpm sdd add --help.
 
 The CLI now uses the bundle's `simple` validation-profile fallback and `compact` render-detail fallback, with one user-global preference scope and per-invocation overrides. Validation profiles govern validation only; bundle-owned render detail governs renderer display policy and artifact identity.
 

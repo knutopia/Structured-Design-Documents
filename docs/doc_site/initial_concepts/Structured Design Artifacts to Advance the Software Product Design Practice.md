@@ -170,7 +170,7 @@ Tools that use SDD-Text should be authored independently of the actual language 
 
 The initial tooling, to get the concept of the ground, consists of:
 
-* Compiler \- turn SDD-Text into YAML.  
+* Compiler \- turn SDD-Text into JSON.  
 * Validator \- identify issues and errors  
 * Renderer \- generate graphical diagrams
 

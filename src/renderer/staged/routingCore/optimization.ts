@@ -92,7 +92,7 @@ export function swapSouthboundSourceAttachments(
 ): FinalRoutingConnector[] | undefined {
   const left = connectors.find((connector) => connector.id === swap.leftConnectorId);
   const right = connectors.find((connector) => connector.id === swap.rightConnectorId);
-  if (!left || !right || left.id === right.id
+  if (!left || !right || left.fixed || right.fixed || left.id === right.id
     || left.source.side !== "south" || right.source.side !== "south"
     || left.source.nodeId !== right.source.nodeId
     || left.runConstraints?.size || right.runConstraints?.size
@@ -155,4 +155,21 @@ export function compareRouteCosts(left: readonly number[], right: readonly numbe
     if (Math.abs(left[index]! - right[index]!) > EPSILON) return left[index]! - right[index]!;
   }
   return 0;
+}
+
+export interface FacingSideCoordinateInput {
+  sourceSpan: { min: number; max: number };
+  targetSpan: { min: number; max: number };
+  sourceCenter: number;
+  targetCenter: number;
+}
+/** Axis-independent least-squared-displacement coordinate in both legal spans. */
+export function resolveFacingSideSharedCoordinate(input: FacingSideCoordinateInput): number | undefined {
+  if (![input.sourceSpan.min, input.sourceSpan.max, input.targetSpan.min, input.targetSpan.max,
+    input.sourceCenter, input.targetCenter].every(Number.isFinite)
+    || input.sourceSpan.min > input.sourceSpan.max || input.targetSpan.min > input.targetSpan.max) return undefined;
+  const min = Math.max(input.sourceSpan.min, input.targetSpan.min);
+  const max = Math.min(input.sourceSpan.max, input.targetSpan.max);
+  if (min > max) return undefined;
+  return Math.max(min, Math.min(max, (input.sourceCenter + input.targetCenter) / 2));
 }

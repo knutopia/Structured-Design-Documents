@@ -2,6 +2,8 @@
 
 ## Open Issues
 
+-Compile command is BS
+-installer script permission
 -ia_place_map multi-edge issue
 -v0.1.1 release doc
 -Narrow the diagram-content-present criteria for view --all (false service blueprint)
@@ -27,6 +29,83 @@ z
 -"render all" CLI ?
 -a style that shows node type for all nodes
 -a way to clearly differentiate soft-hierarchy vs true-peer for sibling node rendering
+
+## Fri 12-11
+
+- yaml to json doc statement
+- Compatibility update to lwsdd script
+- Uncovered compiler redundancy, planned fix
+- Planned compiler messaging improvement
+
+## Sun 11-29
+
+- Cleaned up aeb help center files
+- Edited AGENTS.md for tool use
+- Tested sdd-add
+- Edited AGENTS.md about random test fixtures
+- Debugged sdd-add 
+- Tests sorted out
+
+## Fri 11-27
+
+- Security scan (not in repo)
+
+## Tue 11-03
+
+- Named diagrams in sdd-add
+
+## Fri 10-23
+
+- Full-width tagline css
+
+## Tue 10-20
+
+- Design-judgement skill
+- Skill edits by Astra
+- New skill-based AEB analysis
+
+## Mon 10-19
+
+- Absurdly bad AEB analysis
+- Exploring place-flow diagram alternative for cleaner illustrations
+- place_flow concept
+
+## Sun 10-18
+
+- Self-loop solution reviewed & refactored
+
+## Sat 10-17
+
+- Abandoning 2 prototypes, reframing
+- Self-loop solution built
+
+## Fri 10-16
+
+- Horizontal layout detail for ui_contracts built
+- Addressing another ui_contracts failure - self-loop - with AEB example
+- Slogging through second prototype
+
+## Thu 10-15
+
+- Planning horizontal layout detail for ui_contracts
+
+## Wed 10-14
+
+- 2nd round improvements
+
+## Tue 10-13
+
+- Routing quality improvements
+- Feedback captured
+
+## Mon 10-12
+
+- Initial ia_place_map hardening with routing failures
+- Failures documented
+
+## Sun 10-11
+
+- UX knowledge base exploration
 
 ## Sat 10-10
 

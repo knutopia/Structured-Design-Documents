@@ -1,9 +1,11 @@
+import type { RendererIaRoutingPreferences, UiContractsRoutingPolicy } from "../../bundle/types.js";
 import type { RendererDiagnostic } from "./diagnostics.js";
 
 export interface StagedRenderSettings {
   detailId: string;
   themeId?: string;
   nodeDecoratorMode?: NodeDecoratorMode;
+  artifactIntent?: "diagnostic";
 }
 
 export interface NodeDecoratorMode {
@@ -210,9 +212,50 @@ export type JourneyMapItemMetadata =
       branchPath?: number[];
     };
 
+/** Immutable prepared intent, retained independently of candidate geometry. */
+export interface UiContractsRoutingInventory {
+  occurrences: Array<{ id: string; semanticId: string }>;
+  relationships: Array<{ id: string; from: string; to: string; sourceOrder: number; structural: boolean; segmentIds: string[];
+    paths: Array<{ from: string; to: string; segments: Array<{ id: string; reverse: boolean }> }> }>;
+  segments: Array<{ id: string; relationshipIds: string[]; from: SceneEdgeEndpoint; to: SceneEdgeEndpoint;
+    label?: string; markers?: EdgeMarkers; classes: string[]; ownerContainerId?: string;
+    transition?: EdgeViewMetadata["uiTransition"]; junction?: EdgeViewMetadata["uiJunction"] }>;
+}
+
 export interface ViewMetadata {
   diagram?: { id: string; name: string };
-  uiContracts?: { kind: "enclosure" | "sheet"; title?: string; tone?: "inset" | "hierarchy" };
+  iaPlaceMap?: {
+    exportClearance?: "readable_gap";
+    routingPreferences?: RendererIaRoutingPreferences;
+    routingScope?: {
+      containerIds: string[];
+      internalRoutes: "within_common_owner";
+      crossOwnerRoutes: "through_common_ancestor";
+    };
+    expectedNavigationOccurrences: Array<{
+      id: string;
+      sourceEdgeId: string;
+      connectorId: string;
+      from: string;
+      to: string;
+      label?: string;
+      markers?: EdgeMarkers;
+      sourceOrder: number;
+      fromAncestryIds: string[];
+      toAncestryIds: string[];
+    }>;
+    expectedStructuralEdges: Array<{
+      id: string;
+      sourceEdgeIds: string[];
+      from: string;
+      to: string;
+      role: "contains_place" | "contains_navigation";
+      markers?: EdgeMarkers;
+      ownerContainerId?: string;
+    }>;
+  };
+  uiContracts?: { kind: "enclosure" | "sheet"; title?: string; tone?: "inset" | "hierarchy";
+    routing?: UiContractsRoutingPolicy; inventory?: UiContractsRoutingInventory };
   serviceBlueprint?: ServiceBlueprintItemMetadata;
   scenarioFlow?: ScenarioFlowItemMetadata;
   outcomeOpportunity?: OutcomeOpportunityItemMetadata;
@@ -226,7 +269,30 @@ export function cloneViewMetadata(viewMetadata?: ViewMetadata): ViewMetadata | u
 
   return {
     ...(viewMetadata.diagram ? { diagram: { ...viewMetadata.diagram } } : {}),
-    ...(viewMetadata.uiContracts ? { uiContracts: { ...viewMetadata.uiContracts } } : {}),
+    ...(viewMetadata.iaPlaceMap
+      ? {
+        iaPlaceMap: {
+          ...(viewMetadata.iaPlaceMap.exportClearance ? { exportClearance: viewMetadata.iaPlaceMap.exportClearance } : {}),
+          ...(viewMetadata.iaPlaceMap.routingPreferences ? { routingPreferences: structuredClone(viewMetadata.iaPlaceMap.routingPreferences) } : {}),
+          ...(viewMetadata.iaPlaceMap.routingScope ? { routingScope: {
+            ...viewMetadata.iaPlaceMap.routingScope,
+            containerIds: [...viewMetadata.iaPlaceMap.routingScope.containerIds]
+          } } : {}),
+          expectedNavigationOccurrences: viewMetadata.iaPlaceMap.expectedNavigationOccurrences.map((occurrence) => ({
+            ...occurrence,
+            ...(occurrence.markers ? { markers: { ...occurrence.markers } } : {}),
+            fromAncestryIds: [...occurrence.fromAncestryIds],
+            toAncestryIds: [...occurrence.toAncestryIds]
+          })),
+          expectedStructuralEdges: viewMetadata.iaPlaceMap.expectedStructuralEdges.map((edge) => ({
+            ...edge,
+            ...(edge.markers ? { markers: { ...edge.markers } } : {}),
+            sourceEdgeIds: [...edge.sourceEdgeIds]
+          }))
+        }
+      }
+      : {}),
+    ...(viewMetadata.uiContracts ? { uiContracts: structuredClone(viewMetadata.uiContracts) } : {}),
     ...(viewMetadata.serviceBlueprint
       ? {
         serviceBlueprint: {
@@ -306,6 +372,9 @@ export interface JourneyMapEdgeMetadata {
 
 export interface EdgeViewMetadata {
   sourceEdgeIds?: string[];
+  uiJunction?: { groupId: string; sourceSide?: PortSide; targetSide?: PortSide };
+  uiTransition?: { kind: "forward" | "return" | "loop"; ownerId: string; sequenceOwnerId?: string;
+    returnLane?: number; retainRoute?: boolean };
   journeyMap?: JourneyMapEdgeMetadata;
 }
 
@@ -316,6 +385,8 @@ export function cloneEdgeViewMetadata(viewMetadata?: EdgeViewMetadata): EdgeView
 
   return {
     ...(viewMetadata.sourceEdgeIds ? { sourceEdgeIds: [...viewMetadata.sourceEdgeIds] } : {}),
+    ...(viewMetadata.uiJunction ? { uiJunction: { ...viewMetadata.uiJunction } } : {}),
+    ...(viewMetadata.uiTransition ? { uiTransition: { ...viewMetadata.uiTransition } } : {}),
     ...(viewMetadata.journeyMap
       ? {
         journeyMap: {
@@ -343,6 +414,8 @@ export interface LayoutIntent {
   strategy: LayoutStrategy;
   direction?: LayoutDirection;
   gap?: number;
+  /** Per-adjacent-child spacing overrides for linear containers, keyed by the preceding child. */
+  gapAfter?: Record<string, number>;
   crossAlignment?: CrossAlignment;
   /** Intrinsic containers derive final bounds from the layout result instead of retaining provisional estimates. */
   sizing?: "minimum" | "intrinsic";
@@ -350,8 +423,10 @@ export interface LayoutIntent {
   pack?: {
     eligibleItemIds: string[];
     gap: number;
-    /** Use the final width of the widest other child of the parent container. */
+    /** Use the final width of the widest non-wrapping sibling of this container. */
     widthSource?: "widest_sibling";
+    /** Include the header minimum when packing, then fit bounds to occupied rows. */
+    fitContent?: boolean;
   };
   columns?: number;
   /** Reserve equal-height slots without resizing their children. Vertical stacks only. */
@@ -438,8 +513,14 @@ export interface RoutingIntent {
 }
 
 export interface EdgeLabelSpec {
+  /** Character offsets of bundle-prepared part boundaries; never final line breaks. */
+  preferredBreaks?: number[];
   text: string;
   textStyleRole: string;
+}
+
+export function cloneEdgeLabelSpec(label?: EdgeLabelSpec): EdgeLabelSpec | undefined {
+  return label ? { ...label, ...(label.preferredBreaks ? { preferredBreaks: [...label.preferredBreaks] } : {}) } : undefined;
 }
 
 export interface EdgeMarkers {
@@ -729,6 +810,8 @@ export interface PositionedEdgeLabel {
 
 export interface PositionedEdge {
   id: string;
+  ownerContainerId?: string;
+  viewMetadata?: EdgeViewMetadata;
   role: string;
   classes: string[];
   from: PositionedEdgeEndpoint;
@@ -762,7 +845,60 @@ export interface PositionedTextDecoration {
 
 export type PositionedDecoration = PositionedLineDecoration | PositionedTextDecoration;
 
+export interface RendererRoutingPortGroupEvidence {
+  nodeId: string;
+  side: PortSide;
+  requestIds: string[];
+  offsets: number[];
+  reservedOffsets: number[];
+  displacementFromCenter: number;
+}
+
+/** Solver evidence belongs to positioned revisions, never semantic scene input. */
+export interface RendererRoutingRevisionEvidence {
+  pass: number;
+  costs?: Array<[string, readonly number[]]>;
+  rejected?: readonly { id: string; reason: string }[];
+  ports?: Array<{ id: string; groups: RendererRoutingPortGroupEvidence[] }>;
+  proposalCount?: number;
+  remainingCandidates?: number;
+  remainingRepairs?: number;
+  expansion?: { gaps: Array<[string, number]>; padding: Array<[string, number]> };
+  rejectedRevision?: string;
+  violations?: string[];
+  labels?: readonly { connectorId: string; kind: string; obstacleId?: string }[];
+}
+
+export interface RendererRoutingEvidence {
+  candidates: number;
+  repairs: number;
+  expansionPasses?: number;
+  remainingCandidates?: number;
+  remainingRepairs?: number;
+  remainingExpansionPasses?: number;
+  revisions: RendererRoutingRevisionEvidence[];
+}
+
+export interface RendererForwardRoutingWitness {
+  attachments?: Array<{
+    connectorId: string;
+    targetSide: PortSide;
+    intervals: Array<readonly [number, number]>;
+    midpoint: number;
+    coordinate: number;
+    displacement: number;
+  }>;
+  baseline: Omit<PositionedScene, "routingEvidence" | "forwardRoutingWitness">;
+  shortcutIds: string[];
+}
+
 export interface PositionedScene {
+  /** Independent allocated attachment contracts, retained for final publication audit. */
+  uiRoutingBindings?: Array<{ id: string; source: { nodeId: string; portId?: string; side: PortSide; point: Point; minLeg: number };
+    target: { nodeId: string; portId?: string; side: PortSide; point: Point; minLeg: number }; fixedRoute?: PositionedRoute }>;
+  uiAcceptancePolicy?: UiContractsRoutingPolicy;
+  forwardRoutingWitness?: RendererForwardRoutingWitness;
+  iaAcceptancePolicy?: NonNullable<ViewMetadata["iaPlaceMap"]>;
   viewId: string;
   detailId: string;
   themeId: string;
@@ -771,4 +907,5 @@ export interface PositionedScene {
   decorations: PositionedDecoration[];
   diagnostics: RendererDiagnostic[];
   paintOrder: PaintGroup[];
+  routingEvidence?: RendererRoutingEvidence;
 }

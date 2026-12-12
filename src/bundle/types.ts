@@ -482,6 +482,7 @@ export interface RendererJourneyMapLayoutConfig {
 export interface RendererDefaultsConfig {
   relationship_references?: RendererRelationshipReferenceConfig[];
   ui_contracts_presentation?: UiContractsPresentationConfig;
+  ia_place_map?: RendererIaPlaceMapConfig;
   preview?: PreviewDefaultsConfig;
   semantic_columns?: RendererSemanticColumnsConfig;
   node_chrome?: Record<string, RendererNodeChromeConfig>;
@@ -491,6 +492,60 @@ export interface RendererDefaultsConfig {
   scenario_flow_layout?: RendererScenarioFlowLayoutConfig;
   cell_sizing?: RendererCellSizingConfig;
   [key: string]: unknown;
+}
+
+/** Cardinal renderer attachment policy sides. */
+export type RendererRoutingSide = "north" | "east" | "south" | "west";
+export interface RendererRoutingTraversal {
+  axis: "x" | "y";
+  direction: "positive" | "negative";
+}
+
+/** Ordered same-side attachment trials, shared by renderer presentation policies. */
+export interface RendererSelfLoopRoutingPreferences {
+  traversal: RendererRoutingTraversal;
+  side_trials: Array<{ side: RendererRoutingSide; pair_placement: "before_other_arrivals" | "nearest_feasible" }>;
+}
+
+export interface RendererIaRoutingPreferences {
+  forward_shortcut?: {
+    scope: "same_owner";
+    progression: { axis: "x" | "y"; direction: "positive" | "negative" };
+    side_pairs: Array<{ source: RendererRoutingSide; target: RendererRoutingSide }>;
+    source_offset: "nearest_feasible";
+    admission: "fewer_scene_bends_without_extra_crossings_or_expansion";
+  };
+  self_loop?: RendererSelfLoopRoutingPreferences;
+}
+
+/** Opt-in occurrence and presentation contract for IA navigation rendering. */
+export interface RendererIaPlaceMapConfig {
+  routing_scope?: {
+    export_clearance?: "readable_gap";
+    container_node_types: string[];
+    internal_routes: "within_common_owner";
+    cross_owner_routes: "through_common_ancestor";
+  };
+  projection_edge_references: "exact_source_occurrences";
+  navigation: {
+    relationship: string;
+    routing_preferences?: RendererIaRoutingPreferences;
+    occurrence_coverage: "each_selected_occurrence_once";
+    presentation: {
+      wrapping?: "prefer_part_boundaries";
+      separator: string;
+      parts: Array<{
+        field: string;
+        template: string;
+        resolve_node_name: boolean;
+      }>;
+      detail_display: Record<string, boolean>;
+    };
+    containment_fusion: {
+      relationship: string;
+      rule: "single_unannotated_navigation_occurrence";
+    };
+  };
 }
 
 export interface RendererRelationshipReferenceConfig {
@@ -523,7 +578,25 @@ export interface UiContractsRelationshipConfig {
   field_label?: string;
 }
 
+export type UiContractsRoutingSelectionCriterion = "crossings" | "bends" | "enlargement" | "side_order" | "length";
+
+/** Explicit opt-in policy; omission preserves the compatibility renderer. */
+export interface UiContractsRoutingPolicy {
+  scope: "within_transition_region";
+  export_clearance: "readable_gap";
+  capacity: {
+    owner: "fixed" | "padding_and_adjacency_gaps";
+    node: "fixed" | "port_minimum";
+  };
+  self_loop: RendererSelfLoopRoutingPreferences & {
+    shape: "compact_same_side";
+    label: "external";
+    selection: UiContractsRoutingSelectionCriterion[];
+  };
+}
+
 export interface UiContractsPresentationConfig {
+  routing?: UiContractsRoutingPolicy;
   roles: Record<UiContractsPresentationRole, string[]>;
   relationships: UiContractsRelationshipConfig[];
   content: Record<UiContractsPresentationRole, UiContractsAttributeConfig[]>;
@@ -555,6 +628,7 @@ export interface RelationshipContract {
   semantics?: RelationshipSemanticDescriptor;
   meaning?: string;
   authoring?: RelationshipAuthoringConfig;
+  presentation_annotation_references?: Record<string, { node_type: string }>;
   allowed_endpoints: Array<{
     from: string;
     to: string;
@@ -711,8 +785,8 @@ export interface AuthoringConfig {
   placement_policies: {
     default: {
       fallback: "last";
-      outgoing_sequence: "after_anchor";
-      incoming_sequence: "before_anchor";
+      outgoing_sequence: "after_anchor" | "after_containing_top_level_node";
+      incoming_sequence: "before_anchor" | "before_containing_top_level_node";
       structural_new_target: "nested_last";
       structural_existing_target: "reparent_with_confirmation";
       edge_in_source_body: "after_relationships_before_nested_nodes" | "last";

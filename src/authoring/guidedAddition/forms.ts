@@ -355,6 +355,7 @@ export function normalizeAndValidateNodeFields(
 
 export function normalizeAndValidateEdgeFields(
   snapshot: GuidedDocumentSnapshot,
+  catalog: GuidanceCatalog,
   relationship: GuidanceRelationshipRecord,
   values: GuidedEdgeFieldValues
 ): NormalizedEdgeFieldsResult {
@@ -369,6 +370,11 @@ export function normalizeAndValidateEdgeFields(
     if (value != null && value !== "" && !supportedAnnotations.has(annotation)) {
       diagnostics.push(diagnostic(snapshot, "guided_addition.choice_unavailable", "error", `Edge annotation '${annotation}' is not currently offered`));
     }
+  }
+
+  if (values.guard) {
+    const bad = catalog.guardTextIssue(values.guard);
+    if (bad) diagnostics.push(diagnostic(snapshot, "guided_addition.invalid_field_value", "error", `${relationship.edge_field_labels.guard ?? "guard"} contains an invalid character: ${JSON.stringify(bad)}`));
   }
 
   const supportedProperties = new Set(relationship.edge_fields.properties);

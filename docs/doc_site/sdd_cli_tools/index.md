@@ -21,13 +21,13 @@ For most people, `sdd show` is the right first command. It compiles an SDD docum
 SVG quick-start:
 
 ```bash
-pnpm sdd show bundle/v0.1/examples/outcome_to_ia_trace.sdd --view ia_place_map --out ./outcome.svg
+pnpm sdd show bundle/v0.2/examples/outcome_to_ia_trace.sdd --view ia_place_map --out ./outcome.svg
 ```
 
 PNG quick-start:
 
 ```bash
-pnpm sdd show bundle/v0.1/examples/outcome_to_ia_trace.sdd --view ia_place_map --format png --out ./outcome.png
+pnpm sdd show bundle/v0.2/examples/outcome_to_ia_trace.sdd --view ia_place_map --format png --out ./outcome.png
 ```
 
 (Inside this repository, use `pnpm sdd ...`; if the binary is on your `PATH`, the equivalent `sdd ...` commands work too.)
@@ -47,13 +47,13 @@ For what it's worth, the [profile](../profiles.md) determines how much the compl
 
 Five most relevant subcommands:
 
-- `sdd add <document_path>`: add nodes, relationships to an SDD
+- `sdd add <document_path>`: create nodes, relationships, and named diagrams, or assign existing content
 - `sdd show <input> --view <view>`: create a diagram
 - `sdd validate <input>`: check that the SDD is self-consistent
 - `sdd compile <input>`: create json from an SDD
 - `sdd defaults show|set|unset`: inspect or manage persistent CLI preferences, including the default bundle version
 
-To edit an SDD without getting an LLM incvolved, remember `sdd add`.
+To edit an SDD without getting an LLM involved, remember `sdd add`.
 To make diagrams from SDD, remember `sdd show`.
 
 ## Command Reference
@@ -66,24 +66,34 @@ Examples:
 ```bash
 pnpm sdd add docs/doc_site/small_app_example/small_app.sdd
 pnpm sdd add name_of_a_nonexistent_file.sdd
-pnpm sdd add bundle/v0.1/examples/outcome_to_ia_trace.sdd --node O-001
+pnpm sdd add bundle/v0.2/examples/outcome_to_ia_trace.sdd --node O-001 --bundle bundle/v0.2/manifest.yaml
 ```
 
-- Purpose: interactively add content to an SDD file.  Content can be an incoming/outgoing relationship added to an existing node, or a new standalone node.
+- Purpose: interactively add content to an SDD file.  Create a standalone node, an incoming or outgoing relationship, or a named diagram. You can also add an existing node or relationship to a named diagram.
 - Use when: you want to create SDD content in a simple way, without writing source code from scratch.
 - Invocation: `pnpm sdd add <document_path>`
-- Common options: `--node <node_id>` supplies an exact starting-node anchor, and `--bundle <manifest>` selects a different bundle for this invocation. (When omitted, `sdd add` uses the saved bundle version or `0.1`.)
+- Common options: `--node <node_id>` supplies an exact starting-node anchor, and `--bundle <manifest>` selects a different bundle for this invocation. (When omitted, `sdd add` uses the saved bundle version or `0.2`.)
 - Output: guided choices, a plain-language review, and one Save or Cancel decision.
 
 `sdd add` will ask you what you want to add and where, presenting only correct choices.
 
-If `<document_path>` does not exist, the command guides the first standalone node without creating an empty intermediate file. The new document is created atomically only after `Save`; `Cancel` and failed saves leave the path absent. In this first-node flow, the command begins at node-type selection and omits relationship and first/last placement questions because there are no existing nodes to relate to or order against. Missing parent directories are created as part of the successful save.
+If `<document_path>` does not exist, choose a first standalone node or create an empty named diagram. The file is created only after `Save`; `Cancel` and failed saves leave the path absent. Missing parent directories are created as part of a successful save. The first declaration needs no first/last placement question.
 
-Without `--node`, the command offers a standalone node and, when the document contains nodes, a relationship. Choosing a relationship opens a starting-node browser; `--node` skips that browser by supplying the exact anchor. From a known starting node, outgoing and incoming relationships each support choosing the relationship type first or choosing an existing connected node first. Each choice constrains the next list.
+Without `--node`, an existing document offers standalone-node addition, relationship addition, named-diagram creation, and assignment of existing content. Choosing a relationship opens a starting-node browser; `--node` skips that browser by supplying the exact anchor. From a known starting node, outgoing and incoming relationships each support choosing the relationship type first or choosing an existing connected node first. Each choice constrains the next list. You can also assign the anchored node to a named diagram.
 
-Applicable node and relationship lists include an option to filter by a human-readable diagram type. You can select a diagram, change it, or return to all diagram types without leaving the current browse step. This filtering happens inside the guided interaction; `sdd add` does not accept a `--view` option. Primary fields appear first, and optional details are offered only when they apply.
+Applicable lists let you filter by a diagram type or by a named diagram. You can select a diagram, change it, or return to all diagram types without leaving the current browse step. A named diagram shows its name, ID, type, and member counts. Its node list includes the endpoints of assigned relationships. Choose **Browse the rest of the document** to find a node outside that diagram; you can return to **Show this diagram's nodes**. Filtering changes the choices you see. Assignments are chosen separately and shown in review. This filtering happens inside the guided interaction; `sdd add` does not accept a `--view` option. There is also no `--diagram` option for addition.
 
-When a structural relationship could place one node inside another, the command asks the specific nesting question. A new node can instead remain at top level, and an existing node stays where it is unless you explicitly choose and confirm moving it. Relationship-line placement is handled internally rather than presented as a user choice.
+To create a named diagram, enter its ID, name, optional description, and diagram type. Names may repeat; IDs distinguish diagrams. An empty diagram is a valid draft. Saving it asks you to accept the empty-diagram warning; it does not require rendering a preview.
+
+After adding content, choose any compatible named diagrams for it, or leave it unassigned. A named diagram selected while browsing can be suggested. Assigning a relationship includes its endpoints; you do not need to assign them separately. If you create a new endpoint, you can also assign that node independently so it remains included separately from its relationships.
+
+To reuse content, choose **Add an existing node or relationship to a named diagram**. Select the diagram, then one node or exact relationship declaration. Relationship choices show their direction, fields, and source line to distinguish repeated declarations. You can add more compatible target diagrams before saving. Node choices distinguish explicit assignment from inclusion through a relationship. If all requested assignments already exist, there is nothing to save.
+
+Assignments preserve every existing membership. Deselecting a proposed target changes only the unsaved choice. Each invocation creates one node or relationship, creates one diagram, or assigns one existing element to one or more diagrams. A relationship can include one new endpoint. Diagram rename, removal of membership, and bulk assignment are outside this guided workflow. Primary and required fields appear first, and optional details are offered only when they apply.
+
+When a new endpoint belongs at the top level, the recommended position is beside the top-level block that contains the starting node. The prompt names that block. When a structural relationship could place one node inside another, the command asks the specific nesting question. A new node can instead remain at top level, and an existing node stays where it is unless you explicitly choose and confirm moving it. Relationship-line placement is handled internally rather than presented as a user choice.
+
+The review shows the values you entered, including relationship annotations and fields on a new endpoint. If you go back to an optional text field, choose **Keep**, **Replace**, or **Clear**. Press Enter to keep its value.
 
 At the review, `Cancel` performs no verification and writes nothing. `Save` verifies the unchanged proposal with a dry run. If verification has no warnings, the command commits immediately without a second ordinary confirmation. A concrete warning offers `Save anyway` or `Go back`; `Save anyway` accepts only the exact warning set just reviewed, while `Go back` returns to the unchanged proposal review. If the document, bundle, candidate result, or warning set changed after review, saving is rejected without writing and the command must be restarted.
 
@@ -93,10 +103,10 @@ Examples:
 ```bash
 pnpm sdd show real_world_exploration/billSage_example/billSage_structure.sdd --view ia_place_map
 pnpm sdd show real_world_exploration/billSage_example/billSage_structure.sdd --view ia_place_map --detail detailed --out ./detailed_example.svg
-pnpm sdd show bundle/v0.1/examples/service_blueprint_slice.sdd --view service_blueprint --out ./blueprint.svg
-pnpm sdd show bundle/v0.1/examples/scenario_branching.sdd --view scenario_flow --profile simple --out ./scenario.svg
-pnpm sdd show bundle/v0.1/examples/branching_journey.sdd --view journey_map --profile simple --out ./journey.svg
-pnpm sdd show bundle/v0.1/examples/outcome_to_ia_trace.sdd --view all --out ./outcome.svg
+pnpm sdd show bundle/v0.2/examples/service_blueprint_slice.sdd --view service_blueprint --out ./blueprint.svg
+pnpm sdd show bundle/v0.2/examples/scenario_branching.sdd --view scenario_flow --profile simple --out ./scenario.svg
+pnpm sdd show bundle/v0.2/examples/branching_journey.sdd --view journey_map --profile simple --out ./journey.svg
+pnpm sdd show bundle/v0.2/examples/outcome_to_ia_trace.sdd --view all --out ./outcome.svg
 ```
 
 - Purpose: compile and validate an SDD source, and generate diagrams from it.
@@ -149,8 +159,8 @@ For example, `--decorators type,id` shows both values. When the option is omitte
 Examples:
 
 ```bash
-pnpm sdd compile bundle/v0.1/examples/outcome_to_ia_trace.sdd
-pnpm sdd compile bundle/v0.1/examples/outcome_to_ia_trace.sdd --out ./outcome.json --diagnostics json
+pnpm sdd compile bundle/v0.2/examples/outcome_to_ia_trace.sdd
+pnpm sdd compile bundle/v0.2/examples/outcome_to_ia_trace.sdd --out ./outcome.json --diagnostics json
 ```
 
 - Purpose: compile a source `.sdd` file to canonical graph JSON.
@@ -186,7 +196,7 @@ pnpm sdd defaults unset detail
 pnpm sdd defaults unset decorators
 ```
 
-The default bundle version is `0.1` when no bundle preference is saved. Validation profile is set to `simple`, render detail to `compact`, and decorators to `type,id` as global defaults. Those global defaults are used by command line tools unless an explicit setting is specified with the tool call.
+The default bundle version is `0.2` when no bundle preference is saved. The bundle fallbacks are `simple` validation, `compact` render detail, and `none` decorators. Saved preferences override these fallbacks, and explicit command options override saved preferences for that invocation.
 
 Each setting resolves independently in this order:
 
@@ -216,7 +226,7 @@ See [Diagram Types](../diagram_types/) for more information.
 
 ### I Want to Create an SDD from Scratch
 
-Use `sdd add` with a file name for a new sdd file. The tool will create the empty file and ask you for a node type to add. If you have a specific diagram in mind, you can filter node types by the diagram types that use them. Re-run `sdd add` to add more nodes and relationships between nodes.
+Use `sdd add` with a file name for a new sdd file. Choose a first node or an empty named diagram; the tool creates the file when you save. If you have a specific diagram in mind, you can filter node types by the diagram types that use them. Re-run `sdd add` to add more nodes and relationships between nodes.
 
 ```bash
 pnpm sdd add my_sdd_file.sdd
@@ -227,7 +237,7 @@ pnpm sdd add my_sdd_file.sdd
 Start with `sdd show`, use `--profile simple --detail compact`, and stick with SVG unless you specifically need PNG.
 
 ```bash
-pnpm sdd show bundle/v0.1/examples/outcome_to_ia_trace.sdd --view ia_place_map --profile simple --detail compact
+pnpm sdd show bundle/v0.2/examples/outcome_to_ia_trace.sdd --view ia_place_map --profile simple --detail compact
 ```
 
 ### I Want To Check Whether My File Is In Good Shape
@@ -235,7 +245,7 @@ pnpm sdd show bundle/v0.1/examples/outcome_to_ia_trace.sdd --view ia_place_map -
 Start with `sdd validate`. Use `simple` for early drafts, then move to `permissive` or `strict` as the document matures.
 
 ```bash
-pnpm sdd validate bundle/v0.1/examples/outcome_to_ia_trace.sdd --profile simple
+pnpm sdd validate bundle/v0.2/examples/outcome_to_ia_trace.sdd --profile simple
 ```
 
 ### I Want Structured JSON Output
@@ -243,7 +253,7 @@ pnpm sdd validate bundle/v0.1/examples/outcome_to_ia_trace.sdd --profile simple
 Use `sdd compile`. Print to `stdout` for quick inspection, or use `--out` when you want a saved artifact.
 
 ```bash
-pnpm sdd compile bundle/v0.1/examples/outcome_to_ia_trace.sdd --out ./outcome.json
+pnpm sdd compile bundle/v0.2/examples/outcome_to_ia_trace.sdd --out ./outcome.json
 ```
 
 ## Practical Notes

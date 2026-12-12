@@ -44,7 +44,7 @@ import type {
   SemanticNodeOrganizationV1,
   SemanticSameLevelOrderV1
 } from "./guidedAddition/v1/contracts.js";
-import { createMoveEffect } from "./guidedAddition/v1/organization.js";
+import { createMoveEffect, relationshipTopLevelOrder } from "./guidedAddition/v1/organization.js";
 
 const TEMP_HANDLE_PREFIX = "tmp_authoring_";
 const NEW_NODE_LOCAL_ID = "node_1";
@@ -351,6 +351,7 @@ function parseNodeFields(
 }
 
 function parseEdgeFields(
+  catalog: GuidanceCatalog,
   snapshot: GuidedDocumentSnapshot,
   relationship: GuidanceRelationshipRecord,
   fields: GuidedFieldValueV1[],
@@ -386,7 +387,7 @@ function parseEdgeFields(
       addError(errors, file, "guided_addition.choice_unavailable", `Relationship field '${field.field_id}' is unavailable`);
     }
   }
-  const normalized = normalizeAndValidateEdgeFields(snapshot, relationship, { ...annotations, props });
+  const normalized = normalizeAndValidateEdgeFields(snapshot, catalog, relationship, { ...annotations, props });
   errors.push(...normalized.diagnostics.filter((item) => item.severity === "error"));
   const canonicalFields = [
     ...(["event", "guard", "effect"] as const).flatMap((key) => normalized.fields[key]
@@ -444,11 +445,10 @@ function topLevelPlacement(
 function relationTopOrderIsValid(
   order: SemanticSameLevelOrderV1,
   direction: "outgoing" | "incoming",
-  anchor: ExistingNodeRefV1
+  relativeOrder: ReturnType<typeof relationshipTopLevelOrder>
 ): boolean {
-  return direction === "outgoing"
-    ? order.kind === "top_level_last" || (order.kind === "after_existing" && canonicalSame(order.node, anchor))
-    : order.kind === "top_level_first" || (order.kind === "before_existing" && canonicalSame(order.node, anchor));
+  if (order.kind === (direction === "outgoing" ? "top_level_last" : "top_level_first")) return true;
+  return relativeOrder !== undefined && canonicalSame(order, relativeOrder);
 }
 
 function childCount(snapshot: GuidedDocumentSnapshot, parent: NodeRefV1): number {
@@ -516,6 +516,7 @@ function verifyStandaloneOrganization(
 }
 
 function verifyRelationshipOrganization(
+  catalog: GuidanceCatalog,
   snapshot: GuidedDocumentSnapshot,
   proposal: CompletedAdditionProposalV1,
   relationship: ProposedRelationshipV1,
@@ -530,6 +531,7 @@ function verifyRelationshipOrganization(
     addError(errors, file, "guided_addition.choice_unavailable", "Relationship direction does not identify an existing starting node");
     return;
   }
+  const relativeOrder = relationshipTopLevelOrder(snapshot, anchorRef, direction, catalog.placement_policy);
   const remoteRef = direction === "outgoing" ? relationship.to : relationship.from;
   const usesNewRef = relationship.from.kind === "new_node" || relationship.to.kind === "new_node";
   if (usesNewRef !== Boolean(newNode) || (newNode && !sameNewRef(newNode.ref))) {
@@ -559,7 +561,7 @@ function verifyRelationshipOrganization(
         organizations.length !== 1 ||
         organization?.kind !== "add_new_node_top_level" ||
         !sameNewRef(organization.node) ||
-        !relationTopOrderIsValid(organization.order, direction, anchorRef)
+        !relationTopOrderIsValid(organization.order, direction, relativeOrder)
       ) {
         addError(errors, file, "guided_addition.choice_unavailable", "Non-structural new endpoint has an unavailable top-level organization");
       }
@@ -576,7 +578,7 @@ function verifyRelationshipOrganization(
       organizations.length === 1 &&
       organization?.kind === "add_new_node_top_level" &&
       sameNewRef(organization.node) &&
-      relationTopOrderIsValid(organization.order, direction, anchorRef);
+      relationTopOrderIsValid(organization.order, direction, relativeOrder);
     if (!validNested && !validTop) {
       addError(errors, file, "guided_addition.choice_unavailable", "Structural new target has an unavailable organization or sibling order");
     }
@@ -621,7 +623,7 @@ function verifyRelationshipOrganization(
         canonicalSame(keep.node, relationship.to) &&
         add?.kind === "add_new_node_top_level" &&
         sameNewRef(add.node) &&
-        relationTopOrderIsValid(add.order, direction, anchorRef);
+        relationTopOrderIsValid(add.order, direction, relativeOrder);
       if (!validLeave) {
         addError(errors, file, "guided_addition.choice_unavailable", "Structural new source has an unavailable wrap or leave organization");
       }
@@ -650,7 +652,10 @@ function placementForNewNode(
   const wrapper = organizations.find((item) => item.kind === "place_new_source_at_target_position");
   if (wrapper?.kind === "place_new_source_at_target_position") {
     const target = currentNode(snapshot, wrapper.target);
-    if (!target) return undefined;
+    if (!target) {
+      addError(errors, file, "guided_addition.choice_unavailable", "The wrapped target is no longer available");
+      return undefined;
+    }
     return target.parent_handle === null
       ? { mode: "before", stream: "top_level", anchor_handle: target.handle }
       : { mode: "before", stream: "body", parent_handle: target.parent_handle, anchor_handle: target.handle };
@@ -672,7 +677,7 @@ function handleForRef(ref: NodeRefV1, newHandle: Handle | undefined): Handle | u
   return ref.kind === "existing_node" ? ref.handle : newHandle;
 }
 
-function verifyProposal(
+export function verifyProposal(
   catalog: GuidanceCatalog,
   snapshot: GuidedDocumentSnapshot,
   proposal: CompletedAdditionProposalV1,
@@ -772,9 +777,9 @@ function verifyProposal(
     if (!relationshipRecord) {
       addError(errors, file, "guided_addition.choice_unavailable", "Relationship endpoint triple is unavailable in the current bundle");
     } else {
-      parsedEdge = parseEdgeFields(snapshot, relationshipRecord, relationship.fields, errors, file);
+      parsedEdge = parseEdgeFields(catalog, snapshot, relationshipRecord, relationship.fields, errors, file);
       warnings.push(...parsedEdge.diagnostics);
-      verifyRelationshipOrganization(snapshot, proposal, relationship, relationshipRecord, newNode, errors, file);
+      verifyRelationshipOrganization(catalog, snapshot, proposal, relationship, relationshipRecord, newNode, errors, file);
     }
   }
 
@@ -784,7 +789,10 @@ function verifyProposal(
   const createdTargets: InternalOperationTarget[] = [];
   const newHandle = newNode ? temporaryHandle("node", proposal.proposal_id, NEW_NODE_LOCAL_ID) : undefined;
   if (newNode && newHandle && parsedNode) {
-    const placement = placementForNewNode(snapshot, proposal.node_organization, newHandle, errors, file)!;
+    const placement = placementForNewNode(snapshot, proposal.node_organization, newHandle, errors, file);
+    if (!placement) {
+      return { operations: [], createdTargets: [], diagnostics: sortDiagnostics([...warnings, ...errors]) };
+    }
     operations.push({
       kind: "insert_node_block",
       node_type: newNode.node_type,
@@ -847,11 +855,13 @@ function diagnosticsFromUnknown(error: unknown): Diagnostic[] | undefined {
   return Array.isArray(diagnostics) ? diagnostics as Diagnostic[] : undefined;
 }
 
-function proposalNodeLabel(proposal: CompletedAdditionProposalV1, ref: NodeRefV1): string {
+type WarningProposal = Pick<CompletedAdditionProposalV1, "proposal_id" | "document_context"> & { addition?: CompletedAdditionProposalV1["addition"] };
+
+function proposalNodeLabel(proposal: WarningProposal, ref: NodeRefV1): string {
   if (ref.kind === "existing_node") return `${ref.node_id}: ${ref.name}`;
-  const node = proposal.addition.kind === "standalone_node"
+  const node = proposal.addition?.kind === "standalone_node"
     ? proposal.addition.node
-    : proposal.addition.new_node;
+    : proposal.addition?.new_node;
   return node ? `${node.node_id}: ${node.name}` : ref.local_node_id;
 }
 
@@ -869,14 +879,15 @@ function warningIdentity(diagnostic: Diagnostic): Record<string, unknown> {
   };
 }
 
-function createWarningReview(
+export function createWarningReview(
   bundle: Bundle,
-  proposal: CompletedAdditionProposalV1,
-  candidate: Readonly<ChangeSetResult>
+  proposal: WarningProposal,
+  candidate: Readonly<ChangeSetResult>,
+  proposalIdentity = proposal.proposal_id
 ): GuidedAdditionWarningReviewV1 | undefined {
   const warnings = sortDiagnostics(candidate.diagnostics.filter((item) => item.severity === "warn"));
   if (warnings.length === 0 || !candidate.resulting_revision) return undefined;
-  const relationship = proposal.addition.kind === "relationship"
+  const relationship = proposal.addition?.kind === "relationship"
     ? proposal.addition.relationship
     : undefined;
   const lines = warnings.map((item) => {
@@ -890,7 +901,7 @@ function createWarningReview(
     return item.message;
   });
   const acceptanceToken = `warning_${createHash("sha256").update(stringifyCanonicalJson({
-    proposal_id: proposal.proposal_id,
+    proposal_id: proposalIdentity,
     document_path: proposal.document_context.path ?? proposal.document_context.document_ref,
     base_revision: proposal.document_context.base_revision,
     bundle_fingerprint: proposal.document_context.bundle_fingerprint,

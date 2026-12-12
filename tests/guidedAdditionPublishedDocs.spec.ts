@@ -37,8 +37,10 @@ describe("Guided Addition v1 published documentation", () => {
     expect(cliGuide).toContain("If verification has no warnings, the command commits immediately without a second ordinary confirmation");
     expect(cliGuide).toContain("A concrete warning offers `Save anyway` or `Go back`");
     expect(cliGuide).toContain("`Cancel` performs no verification and writes nothing");
-    expect(readme).toContain("Interactive Guided Addition v1 through `sdd add`");
-    expect(siteReadme).toContain("Interactive Guided Addition v1 through `sdd add`");
+    expect(readme).toContain("Interactive Guided Addition v2 through `sdd add`");
+    expect(readme).toContain("v1 library callers remain supported");
+    expect(siteReadme).toContain("Interactive Guided Addition v2 through `sdd add`");
+    expect(siteReadme).toContain("v1 library callers remain supported");
     expect(siteReadme).toContain("Guided addition is currently terminal-based");
   });
 

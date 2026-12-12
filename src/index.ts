@@ -36,6 +36,11 @@ export {
   createNewGuidedDocumentSnapshot
 } from "./authoring/guidedAddition/snapshot.js";
 export { createGuidedDocumentSnapshotFromWorkspace } from "./authoring/guidedAddition/snapshotFiles.js";
+export { createGuidedDocumentSnapshotV2, createNewGuidedDocumentSnapshotV2, GuidedSnapshotV2MappingError } from "./authoring/guidedAddition/v2/snapshot.js";
+export { createGuidedAdditionRuntimeV2 } from "./authoring/guidedAddition/v2/planner.js";
+export { applyAdditionProposalV2 } from "./authoring/additionProposalsV2.js";
+export type { ApplyAdditionProposalV2Args, ApplyAdditionProposalV2Result } from "./authoring/additionProposalsV2.js";
+export type * from "./authoring/guidedAddition/v2/contracts.js";
 export { createGuidedAdditionRuntimeV1 } from "./authoring/guidedAddition/v1/planner.js";
 export { applyAdditionProposalV1 } from "./authoring/additionProposalsV1.js";
 export { GuidedAdditionV1DomainError } from "./authoring/guidedAddition/v1/contracts.js";

@@ -18,6 +18,11 @@ pnpm sdd add docs/doc_site/small_app_example/small_app.sdd
 pnpm sdd show docs/doc_site/small_app_example/small_app.sdd --profile simple --view ia_place_map --out my_first_ia.svg
 ```
 
+To create or populate a named diagram, run `pnpm sdd add flows.sdd`. Choose
+**Create a named diagram** to save an empty draft, or **Add an existing node or
+relationship to a named diagram** to reuse content. Each run handles one element
+and can add it to several compatible diagrams. Existing assignments are kept.
+
 Notes:
 
 - The setup scripts activate the repo-pinned `pnpm` version declared in `package.json`.
@@ -72,7 +77,7 @@ This probably works with other editors too. The grammar is used for source code 
 - Solid v0.1 SDDT spec bundle
 - Completed initial compile-validate-render pipeline.
 - Completed usable staged SVG renderers for IA / Place Map, UI Contract, Service Blueprint, Scenario Flow, Outcome-Opportunity Map, and Journey Map
-- Interactive Guided Addition v1 through `sdd add`
+- Interactive Guided Addition v2 through `sdd add`, including named-diagram creation and additive assignment; v1 library callers remain supported
 - sdd-skill for LLM use
 - sdd-helper app available to assist agentic skills
 

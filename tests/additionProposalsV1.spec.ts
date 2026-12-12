@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -356,6 +356,78 @@ describe("Guided Addition v1 proposal executor", () => {
           ].join("\n"));
         }
       });
+    }
+  });
+
+
+  it("places an outgoing Event beside Billing while keeping the nested ViewState as the source", async () => {
+    const currentBundle = await loadBundle(path.join(repoRoot, "bundle/v0.2/manifest.yaml"));
+    const source = await readFile(path.join(repoRoot, "bundle/v0.2/examples/place_viewstate_transition.sdd"), "utf8");
+    await withTempDocument(async ({ root, documentPath, original, harness }) => {
+      let result = route(harness, "VS-010a", "outgoing", "ViewState", "EMITS", "Event");
+      result = chooseNewEndpoint(harness, result);
+      result = submitNewNode(harness, result, "E-012", "Payment failed", "Submit attempt failed");
+      if (result.kind === "sdd-guided-addition-step" && result.page.page_kind === "choose_relationship_detail_disclosure") {
+        result = declineRelationshipDetails(harness, result);
+      }
+      expect(choices(result).choices.filter((option) => option.recommended).map((option) => option.display))
+        .toEqual(["Immediately after P-010: Billing at top level — Recommended"]);
+      const proposal = complete(choose(harness, result, (action) =>
+        action.kind === "choose_same_level_order" && action.order.kind === "after_existing"));
+      expect(proposal.node_organization[0]).toMatchObject({
+        order: { kind: "after_existing", node: ref(harness, "P-010") }
+      });
+
+      const workspace = createAuthoringWorkspace(root);
+      const forged = structuredClone(proposal);
+      const organization = forged.node_organization[0]!;
+      if (organization.kind !== "add_new_node_top_level") throw new Error("Expected top-level organization");
+      organization.order = { kind: "after_existing", node: ref(harness, "VS-010a") };
+      const rejected = await applyAdditionProposalV1(workspace, harness.bundle, {
+        proposal: reidentify(forged), mode: "commit"
+      });
+      expect(rejected.status).toBe("rejected");
+      expect(rejected.diagnostics).toEqual(expect.arrayContaining([
+        expect.objectContaining({ code: "guided_addition.choice_unavailable" })
+      ]));
+      const file = path.join(root, documentPath);
+      expect(await readFile(file, "utf8")).toBe(original);
+      const applied = await applyAdditionProposalV1(workspace, harness.bundle, { proposal, mode: "commit" });
+      expect(applied.status, JSON.stringify(applied.diagnostics)).toBe("applied");
+      const saved = await readFile(file, "utf8");
+      expect(saved).toMatch(/END\n\nEvent E-012 "Payment failed"\n  description="Submit attempt failed"\nEND\n\nPlace P-011/);
+      expect(saved).toMatch(/  \+ ViewState VS-010a[^\n]*\n(?:[^\n]*\n)*?    EMITS E-012 "Payment failed"\n  END/);
+    }, source, currentBundle);
+  });
+
+  it("changes incoming placement when the loaded bundle selects the original anchor", async () => {
+    const modifiedBundleDir = await mkdtemp(path.join(os.tmpdir(), "sdd-guided-placement-bundle-"));
+    const v2 = path.join(repoRoot, "bundle/v0.2");
+    const source = fixture.replace("SDD-TEXT 0.1", "SDD-TEXT 0.2");
+    try {
+      await cp(v2, modifiedBundleDir, { recursive: true });
+      const config = path.join(modifiedBundleDir, "core/authoring.yaml");
+      const original = await readFile(config, "utf8");
+      const changed = original.replace("incoming_sequence: before_containing_top_level_node", "incoming_sequence: before_anchor");
+      expect(changed).not.toBe(original);
+      await writeFile(config, changed, "utf8");
+      const shippedBundle = await loadBundle(path.join(v2, "manifest.yaml"));
+      const modifiedBundle = await loadBundle(path.join(modifiedBundleDir, "manifest.yaml"));
+      for (const currentBundle of [shippedBundle, modifiedBundle]) {
+        await withTempDocument(async ({ harness }) => {
+          let result = route(harness, "P-210", "incoming", "Place", "NAVIGATES_TO", "Place");
+          result = chooseNewEndpoint(harness, result);
+          result = submitNewNode(harness, result, "P-301", "Activity", "Recent project activity");
+          result = declineRelationshipDetails(harness, result);
+          const orders = choices(result).choices.map((option) => option.action);
+          expect(orders).toEqual(currentBundle === shippedBundle
+            ? [{ kind: "choose_same_level_order", order: { kind: "before_existing", node: ref(harness, "A-200") } },
+              { kind: "choose_same_level_order", order: { kind: "top_level_first" } }]
+            : [{ kind: "choose_same_level_order", order: { kind: "top_level_first" } }]);
+        }, source, currentBundle);
+      }
+    } finally {
+      await rm(modifiedBundleDir, { recursive: true, force: true });
     }
   });
 

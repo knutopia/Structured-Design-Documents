@@ -548,6 +548,13 @@ describe("Guided Addition v1 forms and semantic organization", () => {
       expect(result.proposal.addition.relationship.fields).toEqual([
         { field_id: "edge_annotation:event", value_kind: "quoted_string", raw_value: "Open settings" }
       ]);
+      expect(result.review.lines).toEqual([
+        "Add relationship: P-100: Dashboard NAVIGATES_TO P-301: Settings",
+        "  Trigger: Open settings",
+        "Add Place P-301: Settings",
+        "Description: Configuration and preferences",
+        "Place the new node at top level, after P-100: Dashboard"
+      ]);
     }
   });
 
@@ -631,6 +638,31 @@ describe("Guided Addition v1 route convergence", () => {
     expect(result.kind).toBe("sdd-guided-addition-complete");
     return result as Extract<GuidedAdditionResultV1, { kind: "sdd-guided-addition-complete" }>;
   }
+
+  it.each(["setupDone && hasPermission", "setupDone && isReviewer"])(
+    "shows the exact navigation condition %s before Save",
+    (condition) => {
+      const runtime = createGuidedAdditionRuntimeV1(bundle);
+      let result = choose(begin(), route("outgoing", "relationship_first"));
+      result = chooseTriple(result, "Place", "NAVIGATES_TO", "Place");
+      result = choose(result, (action) => action.kind === "choose_existing_endpoint" && action.node.node_id === "P-300");
+      result = choose(result, (action) => action.kind === "set_relationship_detail_disclosure" && action.disclose);
+      result = runtime.advance(snapshot, result.state, {
+        ...formPage(result).submit_action,
+        values: [
+          { field_id: "edge_annotation:event", value_kind: "quoted_string", raw_value: "Open reports" },
+          { field_id: "edge_annotation:guard", value_kind: "quoted_string", raw_value: condition }
+        ]
+      });
+      if (result.kind !== "sdd-guided-addition-complete") throw new Error("Expected review");
+      expect(result.review.lines).toEqual([
+        "Add relationship: P-100: Dashboard NAVIGATES_TO P-300: Reports",
+        "  Trigger: Open reports",
+        `  Condition: ${condition}`,
+        "Leave both existing nodes where they are"
+      ]);
+    }
+  );
 
   it("returns equivalent semantic additions through distinct selection-order routes", () => {
     const relationshipFirst = completeOutgoingNavigation("relationship_first");
