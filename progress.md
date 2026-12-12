@@ -37,6 +37,8 @@ z
 - Uncovered compiler redundancy, planned fix
 - Planned compiler messaging improvement
 - Merged
+- Compiler messaging improved
+- Named diagrams command reference
 
 ## Sun 11-29
 

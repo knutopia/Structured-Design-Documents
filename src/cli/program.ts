@@ -1337,7 +1337,6 @@ function globalHelpText(): string {
     "  Set the saved version with `sdd defaults set bundle 0.1`.",
     "",
     "Common flows:",
-    "  sdd compile bundle/v0.1/examples/outcome_to_ia_trace.sdd --bundle bundle/v0.1/manifest.yaml",
     "  sdd defaults show",
     "  sdd validate bundle/v0.1/examples/outcome_to_ia_trace.sdd --profile strict --bundle bundle/v0.1/manifest.yaml",
     "  sdd validate real_world_exploration/billSage_example/billSage_simple_structure.sdd --profile simple --bundle bundle/v0.1/manifest.yaml",
@@ -1348,6 +1347,7 @@ function globalHelpText(): string {
     "  sdd show bundle/v0.1/examples/service_blueprint_slice.sdd --view service_blueprint --out ./blueprint.svg --bundle bundle/v0.1/manifest.yaml",
     "  sdd show bundle/v0.1/examples/place_viewstate_transition.sdd --view ui_contracts --out ./ui-contracts.svg --bundle bundle/v0.1/manifest.yaml",
     "  sdd show bundle/v0.1/examples/outcome_to_ia_trace.sdd --view ia_place_map --format png --out ./outcome.png --bundle bundle/v0.1/manifest.yaml",
+    "  sdd compile bundle/v0.2/examples/outcome_to_ia_trace.sdd --bundle bundle/v0.2/manifest.yaml --out ./outcome.json",
     "",
     "Notes:",
     "  `show` defaults to SVG preview output. Use `--view all` to save every applicable view after render-detail filtering. `ia_place_map`, `journey_map`, `outcome_opportunity_map`, `service_blueprint`, `scenario_flow`, and `ui_contracts` select staged preview backends by default. Legacy Graphviz preview remains available with `--backend legacy_graphviz_preview`.",
@@ -1396,15 +1396,19 @@ export function createProgram(overrides: Partial<CliDeps> = {}): Command {
 
   program
     .command("compile")
-    .summary("Compile a source .sdd file to canonical graph JSON")
-    .description("Compile a source .sdd file to canonical graph JSON.")
+    .summary("Export an SDD document's design graph as JSON")
+    .description([
+      "Compiles the nodes and relationships to JSON. Useful for inspection, comparison or use in another tool.",
+      "While `compile` checks syntax and graph structure, it does not apply a validation profile. A file can compile even if a relationship points to a missing node.",
+      "Note: both `sdd validate` and `sdd show` read the .sdd file directly and perform their own compilation."
+    ].join("\n\n"))
     .argument("<input>", "source .sdd file")
     .option("--bundle <manifest>", BUNDLE_OPTION_DESCRIPTION)
-    .option("--out <file>", "write compiled JSON to a file instead of stdout")
-    .option("--diagnostics <format>", "diagnostics format (pretty or json)", "pretty")
+    .option("--out <file>", "write the graph JSON to a file instead of stdout")
+    .option("--diagnostics <format>", "format diagnostics on stderr (pretty or json)", "pretty")
     .addHelpText("after", examplesBlock([
-      "sdd compile bundle/v0.1/examples/outcome_to_ia_trace.sdd --bundle bundle/v0.1/manifest.yaml",
-      "sdd compile bundle/v0.1/examples/outcome_to_ia_trace.sdd --out ./outcome.json --diagnostics json --bundle bundle/v0.1/manifest.yaml"
+      "sdd compile bundle/v0.2/examples/outcome_to_ia_trace.sdd",
+      "sdd compile bundle/v0.2/examples/outcome_to_ia_trace.sdd --bundle bundle/v0.2/manifest.yaml --out ./outcome.json"
     ]))
     .action(async (inputPath, options) => {
       setExitCode(await runCompile(deps, inputPath, options));
@@ -1447,8 +1451,8 @@ export function createProgram(overrides: Partial<CliDeps> = {}): Command {
 
   program
     .command("validate")
-    .summary("Compile and validate a source .sdd file")
-    .description("Compile and validate a source .sdd file against a validation profile.")
+    .summary("Check an SDD file against a validation profile")
+    .description("Check an SDD document against the selected validation profile. The report can flag broken references and missing required properties.")
     .argument("<input>", "source .sdd file")
     .option("--bundle <manifest>", BUNDLE_OPTION_DESCRIPTION)
     .option("--profile <profile>", "profile id override; omission uses the resolved user/bundle default")
@@ -1547,8 +1551,8 @@ export function createProgram(overrides: Partial<CliDeps> = {}): Command {
 
   program
     .command("show")
-    .summary("Compile, validate, and produce preview artifacts for one or all applicable views")
-    .description("Preferred preview command for renderable views. Use `--view all` to generate every operational view with visible content after applying render detail. SVG is the default output. `ia_place_map`, `journey_map`, `outcome_opportunity_map`, `service_blueprint`, `scenario_flow`, and `ui_contracts` select staged preview backends by default. Legacy Graphviz preview remains available with `--backend legacy_graphviz_preview`.")
+    .summary("Validate an SDD document and generate diagrams")
+    .description("Validate an SDD document and generate SVG or PNG diagrams. Use `--view all` to generate every operational view with visible content after applying render detail. SVG is the default output. `ia_place_map`, `journey_map`, `outcome_opportunity_map`, `service_blueprint`, `scenario_flow`, and `ui_contracts` select staged preview backends by default. Legacy Graphviz preview remains available with `--backend legacy_graphviz_preview`.")
     .argument("<input>", "source .sdd file")
     .option("--view <view>", "combined view id, all for every applicable combined view, or a type filter with --diagram all")
     .option("--diagram <id>", "named Diagram ID, or all for declared named diagrams; add --view <view> to render only that type")

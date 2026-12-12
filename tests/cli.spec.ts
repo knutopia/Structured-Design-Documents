@@ -1,6 +1,8 @@
+import path from "node:path";
 import type { Bundle } from "../src/bundle/types.js";
 import type { CompiledGraph } from "../src/compiler/types.js";
 import { describe, expect, it, vi } from "vitest";
+import type { Diagnostic } from "../src/types.js";
 import { createProgram, runCli, type CliDeps } from "../src/cli/program.js";
 import { DEFAULT_BUNDLE_VERSION } from "../src/cli/bundleResolution.js";
 import { createMockSyntaxConfig } from "./mockSyntaxConfig.js";
@@ -345,6 +347,23 @@ function createDeps(overrides: Partial<CliDeps> = {}): {
   };
 }
 
+function captureCliStreams() {
+  const stdout: string[] = [];
+  const stderr: string[] = [];
+  return {
+    stdout,
+    stderr,
+    io: {
+      stdout: (content: string) => { stdout.push(content); },
+      stderr: (content: string) => { stderr.push(content); }
+    }
+  };
+}
+
+const v02ExportExample = "bundle/v0.2/examples/outcome_to_ia_trace.sdd";
+const v02Manifest = "bundle/v0.2/manifest.yaml";
+const compileFileExample = `sdd compile ${v02ExportExample} --bundle ${v02Manifest} --out ./outcome.json`;
+
 function countOccurrences(text: string, pattern: string): number {
   return text.split(pattern).length - 1;
 }
@@ -425,6 +444,131 @@ function createBatchPreviewMocks(
 }
 
 const jsonDiagnosticsHint = "Hint: rerun with --diagnostics json for machine-readable diagnostics.";
+
+describe("CLI compiler messaging", () => {
+  it("describes export, validation, and diagram generation in root help", () => {
+    const { stdout, io } = captureCliStreams();
+    createProgram(io).outputHelp();
+
+    const help = stdout.join("").replace(/\s+/g, " ");
+    expect(help).toContain("compile [options] <input> Export an SDD document's design graph as JSON");
+    expect(help).toContain("validate [options] <input> Check an SDD file against a validation profile");
+    expect(help).toContain("show [options] <input> Validate an SDD document and generate diagrams");
+  });
+
+  it("ends the common flows with a pinned export example after validation and diagram generation", () => {
+    const { stdout, io } = captureCliStreams();
+    createProgram(io).outputHelp();
+
+    const help = stdout.join("");
+    const commonFlows = help.match(/^Common flows:\n([\s\S]*?)\nNotes:$/m)?.[1] ?? "";
+    const flows = commonFlows.trimEnd().split("\n");
+    const validate = "  sdd validate bundle/v0.1/examples/outcome_to_ia_trace.sdd --profile strict --bundle bundle/v0.1/manifest.yaml";
+    const show = "  sdd show bundle/v0.1/examples/outcome_to_ia_trace.sdd --view ia_place_map --format png --out ./outcome.png --bundle bundle/v0.1/manifest.yaml";
+    const compile = `  ${compileFileExample}`;
+
+    expect(flows).toContain(validate);
+    expect(flows).toContain(show);
+    expect(flows).toContain(compile);
+    expect(flows.indexOf(compile)).toBeGreaterThan(flows.indexOf(validate));
+    expect(flows.indexOf(compile)).toBeGreaterThan(flows.indexOf(show));
+    expect(flows.filter((line) => line.startsWith("  sdd compile "))).toEqual([compile]);
+    expect(flows.at(-1)).toBe(compile);
+  });
+
+  it.each([["help", "compile"], ["compile", "--help"]])("explains export in sdd %s %s", async (...args) => {
+    const { stdout, stderr, io } = captureCliStreams();
+    const result = await runCli(["node", "sdd", ...args], io);
+
+    expect(result.exitCode).toBe(0);
+    expect(stderr.join("")).toBe("");
+    const help = stdout.join("");
+    const prose = help.replace(/\s+/g, " ");
+    expect(prose).toContain("Compiles the nodes and relationships to JSON. Useful for inspection, comparison or use in another tool.");
+    expect(prose).toContain("While `compile` checks syntax and graph structure, it does not apply a validation profile. A file can compile even if a relationship points to a missing node.");
+    expect(prose).toContain("Note: both `sdd validate` and `sdd show` read the .sdd file directly and perform their own compilation.");
+    expect(prose).toContain("--out <file> write the graph JSON to a file instead of stdout");
+    expect(prose).toContain("--diagnostics <format> format diagnostics on stderr (pretty or json)");
+    expect(help.split("\nExamples:\n")[1]?.trimEnd().split("\n")).toEqual([
+      `  sdd compile ${v02ExportExample}`,
+      `  ${compileFileExample}`
+    ]);
+  });
+
+  it("offers a profile option on validate and keeps it out of compile", () => {
+    const { stdout, io } = captureCliStreams();
+    const program = createProgram(io);
+    const compile = program.commands.find((command) => command.name() === "compile")!;
+    const validate = program.commands.find((command) => command.name() === "validate")!;
+    expect(compile.options.map((option) => option.long)).not.toContain("--profile");
+    expect(validate.options.map((option) => option.long)).toContain("--profile");
+
+    validate.outputHelp();
+    expect(stdout.join("").replace(/\s+/g, " ")).toContain(
+      "Check an SDD document against the selected validation profile. The report can flag broken references and missing required properties."
+    );
+  });
+
+  it("exports an unresolved edge and reports it when validating the same source", async () => {
+    const source = [
+      'Place P-100 "Dashboard"',
+      '  COMPOSED_OF C-999 "Missing Component"',
+      "END"
+    ].join("\n");
+    const readSourceInput = async (inputPath: string) => ({ path: inputPath, text: source });
+    const args = ["missing-component.sdd", "--bundle", v02Manifest, "--diagnostics", "json"];
+    const compile = captureCliStreams();
+    const compileResult = await runCli(["node", "sdd", "compile", ...args], { ...compile.io, readSourceInput });
+
+    expect(compileResult.exitCode).toBe(0);
+    expect(compile.stderr.join("")).toBe("");
+    const graph: CompiledGraph = JSON.parse(compile.stdout.join(""));
+    expect(graph.nodes.map((node) => node.id)).toEqual(["P-100"]);
+    expect(graph.edges).toMatchObject([{ from: "P-100", type: "COMPOSED_OF", to: "C-999" }]);
+
+    const validate = captureCliStreams();
+    const validateResult = await runCli(["node", "sdd", "validate", ...args, "--profile", "simple"], {
+      ...validate.io,
+      readSourceInput
+    });
+
+    expect(validateResult.exitCode).toBe(1);
+    expect(validate.stdout.join("")).toBe("");
+    const diagnostics: Diagnostic[] = JSON.parse(validate.stderr.join(""));
+    expect(diagnostics).toContainEqual(expect.objectContaining({ code: "validate.referential_integrity", severity: "error" }));
+  });
+
+  it("writes graph JSON to the requested file and announces it on stderr", async () => {
+    const { io, stdout, stderr } = captureCliStreams();
+    const writeTextFile = vi.fn(async (_outputPath: string, _content: string) => undefined);
+    const outputPath = path.resolve("outcome.json");
+    const result = await runCli([
+      "node", "sdd", "compile", path.resolve(v02ExportExample), "--bundle", v02Manifest,
+      "--out", outputPath, "--diagnostics", "json"
+    ], { ...io, writeTextFile });
+
+    expect(result.exitCode).toBe(0);
+    expect(stdout.join("")).toBe("");
+    expect(stderr.join("")).toBe(`Wrote ${outputPath}\n`);
+    expect(writeTextFile).toHaveBeenCalledTimes(1);
+    const [writtenPath, content] = writeTextFile.mock.calls[0];
+    expect(writtenPath).toBe(outputPath);
+    const graph: CompiledGraph = JSON.parse(content);
+    expect(graph.nodes.length).toBeGreaterThan(0);
+    expect(graph.edges.length).toBeGreaterThan(0);
+  });
+
+  it("summarizes successful validation of a canonical source file", async () => {
+    const { io, stdout, stderr } = captureCliStreams();
+    const result = await runCli([
+      "node", "sdd", "validate", path.resolve(v02ExportExample), "--bundle", v02Manifest, "--profile", "simple"
+    ], io);
+
+    expect(result.exitCode).toBe(0);
+    expect(stdout.join("")).toMatch(/^Validated \d+ nodes and \d+ edges\.\n$/);
+    expect(stderr.join("")).toBe("");
+  });
+});
 
 describe("CLI wrappers", () => {
   it("suggests the registered long option for an unambiguous single-dash typo", async () => {
@@ -2270,7 +2414,7 @@ describe("CLI wrappers", () => {
     expect(help).not.toContain("journey.svg");
     expect(help).not.toContain("scenario.svg");
     expect(help).not.toContain("outcome-map.svg");
-    expect(help).toContain("Preferred preview command for renderable views.");
+    expect(help.replace(/\s+/g, " ")).toContain("Validate an SDD document and generate SVG or PNG diagrams.");
     expect(help).toContain("select staged preview");
     expect(help).toContain("backends by default");
     expect(help).toContain("Legacy Graphviz");
