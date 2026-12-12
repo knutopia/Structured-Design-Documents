@@ -29,6 +29,11 @@ z
 -a style that shows node type for all nodes
 -a way to clearly differentiate soft-hierarchy vs true-peer for sibling node rendering
 
+## Fri 12-11
+
+- yaml to json doc statement
+- compatibility update to lwsdd script
+
 ## Sun 11-29
 
 - Cleaned up aeb help center files

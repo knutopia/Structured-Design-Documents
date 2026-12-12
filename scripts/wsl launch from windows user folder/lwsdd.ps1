@@ -5,7 +5,7 @@
 # Define the target directory
 $targetDir = "/home/knut/projects/sdd"
 
-Write-Host "Launching new bash window..."
+Write-Host "SDD target: Launching new bash window..."
 
 # Launch a clean new WSL bash window in the target directory
 Start-Process wsl -ArgumentList @("--cd", $targetDir) -WindowStyle Normal
