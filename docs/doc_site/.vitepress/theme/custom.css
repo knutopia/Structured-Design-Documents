@@ -83,3 +83,48 @@
   max-width: none;
 }
 }
+
+/* Main navigation links and dropdown labels. */
+.VPNavBarMenu .VPNavBarMenuLink,
+.VPNavBarMenu .VPNavBarMenuGroup > .button > .text,
+.VPNavBarMenu .VPMenuLink > a,
+.VPNavScreenMenu .VPNavScreenMenuLink,
+.VPNavScreenMenu .VPNavScreenMenuGroup > .button {
+  font-weight: 400;
+}
+
+.VPHome .VPHomeHero:not(.has-image) .heading :is(.name, .text) {
+  width: 100%;
+  max-width: none;
+}
+
+.VPHome .VPHomeHero .heading .name {
+/*  
+  font-size: 32px;
+  line-height: 40px;
+*/
+  font-size: 24px;
+  line-height: 32px;
+}
+
+@media (min-width: 640px) {
+  .VPHome .VPHomeHero .heading .name {
+/*
+    font-size: 48px;
+    line-height: 56px;
+*/
+    font-size: 32px;
+    line-height: 36px;
+  }
+}
+
+@media (min-width: 960px) {
+  .VPHome .VPHomeHero .heading .name {
+  /*  
+    font-size: 56px;
+    line-height: 64px;
+*/
+    font-size: 36px;
+    line-height: 48px;
+  }
+}

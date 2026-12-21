@@ -39,7 +39,7 @@ export default defineConfig({
 
   themeConfig: {
     nav: [
-      { text: 'Home', link: '/' },
+      // { text: 'Home', link: '/' },
       { text: 'Impact',
         items: [
           { text: 'Strategic Potential', link: '/strategic_potential/' },

@@ -6,11 +6,13 @@ next:
   link: /practical_applications/
 ---
 
-# Strategic Potential: SDD in the Product Lifecycle
+# Strategic Potential
 
-SDD is not just a way to draw diagrams. It is a maintainable product design graph that lets teams describe, inspect, align, and evolve product structure.
+SDD makes product design knowledge a reusable, interoperable and continuously evolving resource for software creation.
 
 ## Clarity and Better Signal for Product Work
+
+SDD gives teams a maintainable product design graph to describe, inspect, align, and evolve product structure.  
 
 SDD captures the rationale and design decisions that shape a product. It connects execution-relevant details to user-facing structure, to planning artifacts, to high-level outcomes. In doing so, SDD keeps product management connected to stakeholder concerns and to execution, through design.
 

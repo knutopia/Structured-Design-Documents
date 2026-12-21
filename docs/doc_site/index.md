@@ -3,9 +3,17 @@
 layout: home
 
 hero:
-  name: "SDD"
-  text: "Structured Design Documents"
-  tagline: Semantically Defined Structural Design for Better Products
+  name: "Structured Design Documents"
+  carousel:
+    font: body # Use brand for Absans, body for Inter
+    intervalSeconds: 12
+    transitionSeconds: 0.5
+    glowSeconds: 4
+    items:
+      - Semantically Defined Structural Design for Better Products
+      - Product design knowledge as a *reusable* resource for software creation
+      - Product design knowledge as a reusable, *interoperable* resource for software creation
+      - Product design knowledge as a reusable, interoperable and *continuously evolving* resource for software creation
   actions:
     - theme: brand
       text:  Example
@@ -22,8 +30,8 @@ features:
     details: Nodes and edges, from high-level opportunities to low-level details, prepared to evolve
   - title: Simple Markup, Rendered Diagrams
     details: Easy to read, easy to write, validated and rendered to diagrams as output
-  - title: For Us and for Our Machines
-    details: Use SDD to talk to an LLM about structural design
+  - title: Talk About Design
+    details: Do focused structural design work with an LLM without burying the structure in code
 ---
 
 SDD *(Structured Design Documents)* is a compact language for describing software product design as a structured map. SDD is easy to read and write, for people and for LLMs.
