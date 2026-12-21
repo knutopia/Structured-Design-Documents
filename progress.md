@@ -29,6 +29,10 @@ z
 -a style that shows node type for all nodes
 -a way to clearly differentiate soft-hierarchy vs true-peer for sibling node rendering
 
+## Mon 12-21
+
+- Homepage edits: carousel
+
 ## Sat 12-12
 
 -Redundant compiling removed
@@ -794,7 +798,7 @@ main:
 
 -added request-loading contract detail + skill guidance
 -created skill ops reliability design, bad codex laziness
-- reated, executed gated plan
+-created, executed gated plan
 
 ## Sat 4-18-26
 

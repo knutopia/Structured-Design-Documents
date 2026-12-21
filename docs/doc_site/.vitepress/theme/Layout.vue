@@ -6,6 +6,7 @@ import { onMounted, onUnmounted, nextTick, reactive, provide, watch } from "vue"
 import { useRouter, useData } from "vitepress";
 import mediumZoom from "medium-zoom";
 import { useOutlineNavigationTransition } from "./components/useOutlineNavigationTransition";
+import TaglineCarousel from "./components/TaglineCarousel.vue";
 import TopicNavigation from "./components/TopicNavigation.vue";
 import { TopicCarouselSelection } from "./components/topicCarouselSelection";
 import { topicCarouselKey } from "./components/topicCarouselContext";
@@ -70,6 +71,14 @@ router.onAfterRouteChange = () => {
 
 <template>
   <Layout>
+    <template #home-hero-info-after>
+      <TaglineCarousel
+        v-if="frontmatter.hero?.carousel?.items?.length"
+        :items="frontmatter.hero.carousel.items"
+        :interval-seconds="frontmatter.hero.carousel.intervalSeconds"
+        :transition-seconds="frontmatter.hero.carousel.transitionSeconds"
+      />
+    </template>
     <template #layout-top>
       <TopicNavigation v-if="frontmatter.topicCarousel" mobile />
     </template>

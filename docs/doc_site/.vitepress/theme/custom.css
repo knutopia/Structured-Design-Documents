@@ -83,3 +83,8 @@
   max-width: none;
 }
 }
+
+.VPHome .VPHomeHero:not(.has-image) .heading :is(.name, .text) {
+  width: 100%;
+  max-width: none;
+}

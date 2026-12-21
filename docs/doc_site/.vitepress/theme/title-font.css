@@ -59,6 +59,7 @@
  * we disable it explicitly on title selectors for cleanliness. (Previous/Inter
  * setting documented here per the decision.)
  * ------------------------------------------------------------------------- */
+.VPNavBarTitle > a.title,
 .VPHero .name,
 .VPHero .text,
 .vp-doc h1,

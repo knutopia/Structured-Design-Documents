@@ -8,7 +8,9 @@ next:
 
 # Strategic Potential: SDD in the Product Lifecycle
 
-SDD is not just a way to draw diagrams. It is a maintainable product design graph that lets teams describe, inspect, align, and evolve product structure.
+SDD is a maintainable product design graph that lets teams describe, inspect, align, and evolve product structure.  
+
+SDD makes product design knowledge a reusable, interoperable and continuously evolving resource for software creation.
 
 ## Clarity and Better Signal for Product Work
 
