@@ -5,7 +5,19 @@ const props = defineProps<{
   items: string[]
   intervalSeconds?: number
   font?: 'body' | 'brand'
+  glowSeconds?: number
 }>()
+
+const taglineParts = computed(() => props.items.map(item =>
+  String(item ?? '').split(/\*([^*\n]+)\*/).map((text, index) => ({
+    text,
+    marked: index % 2 === 1,
+  }))
+))
+const glowDuration = computed(() => {
+  const seconds = props.glowSeconds
+  return typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? `${seconds}s` : '0s'
+})
 
 const activeIndex = ref(0)
 const autoplayEnabled = ref(false)
@@ -54,6 +66,7 @@ function updateHoverPause(event: PointerEvent) {
 function togglePlayback() {
   autoplayEnabled.value = !isPlaying.value
   hoverPaused.value = false
+  if (autoplayEnabled.value) advance()
 }
 
 function advance() {
@@ -78,17 +91,20 @@ function select(index: number) {
   >
     <div
       class="taglines"
+      :style="{ '--carousel-glow-duration': glowDuration }"
       :aria-live="isPlaying ? 'off' : 'polite'"
       @pointerenter="updateHoverPause"
       @pointerleave="updateHoverPause"
     >
       <p
-        v-for="(item, index) in items"
+        v-for="(parts, index) in taglineParts"
         :key="index"
         class="tagline"
         :class="{ active: index === activeIndex, 'tagline--brand': font === 'brand' }"
         :aria-hidden="index !== activeIndex"
-      >{{ item }}</p>
+      >
+        <span v-for="(part, partIndex) in parts" :key="partIndex" :class="{ 'tagline-glow': part.marked }">{{ part.text }}</span>
+      </p>
       <button
         v-if="hasMultipleItems"
         type="button"
@@ -160,6 +176,16 @@ function select(index: number) {
   opacity: 1;
 }
 
+.tagline-glow {
+  --glow-color: color-mix(in srgb, var(--vp-c-brand-1) 70%, black);
+  --glow-halo: color-mix(in srgb, var(--vp-c-brand-1) 45%, transparent);
+}
+
+:global(.dark .tagline-glow) {
+  --glow-color: #fff;
+  --glow-halo: rgb(255 255 255 / 50%);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .tagline {
     transition: opacity var(--carousel-fade-duration) ease, visibility 0s var(--carousel-fade-duration);
@@ -167,6 +193,19 @@ function select(index: number) {
 
   .tagline.active {
     transition-delay: 0s;
+  }
+
+  .tagline.active .tagline-glow {
+    /* Approximate sine easing on each half of the glow. */
+    animation: tagline-glow var(--carousel-glow-duration)
+      cubic-bezier(0.37, 0, 0.63, 1) var(--carousel-fade-duration);
+  }
+
+  @keyframes tagline-glow {
+    50% {
+      color: var(--glow-color);
+      text-shadow: 0 0 0.22em var(--glow-halo), 0 0 0.5em var(--glow-halo);
+    }
   }
 }
 

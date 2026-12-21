@@ -123,6 +123,7 @@ router.onAfterRouteChange = () => {
           :items="carousel.items"
           :interval-seconds="carousel.intervalSeconds"
           :font="carousel.font"
+          :glow-seconds="carousel.glowSeconds"
         />
       </div>
     </template>

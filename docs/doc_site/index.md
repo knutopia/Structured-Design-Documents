@@ -6,9 +6,9 @@ hero:
   name: "Structured Design Documents"
   carousel:
     font: body # Use brand for Absans, body for Inter
-    intervalSeconds: 5
+    intervalSeconds: 12
     transitionSeconds: 0.5
-    glowSeconds: 1
+    glowSeconds: 4
     items:
       - Semantically Defined Structural Design for Better Products
       - Product design knowledge as a *reusable* resource for software creation

@@ -34,6 +34,7 @@ z
 - Homepage edits: carousel
 - Noodling on strategic potential start
 - Improved carousel
+- Glow in carousel
 
 ## Sat 12-12
 
