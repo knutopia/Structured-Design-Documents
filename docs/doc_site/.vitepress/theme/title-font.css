@@ -62,6 +62,7 @@
 .VPNavBarTitle > a.title,
 .VPHero .name,
 .VPHero .text,
+.VPHero .tagline--brand,
 .vp-doc h1,
 .vp-doc h2 {
   font-family: var(--sdd-title-font);
@@ -91,22 +92,7 @@
 }
 
 
-/* ---------------------------------------------------------------------------
- * Hero tagline — DECISION (plan §3.5): keep on the body font (Inter) for
- * contrast against the Absans hero title. Uncomment to switch it to Absans.
- * ------------------------------------------------------------------------- */
-
-/*
-.VPHero .tagline {
-  font-family: var(--sdd-title-font);
-  font-weight: var(--sdd-title-weight);
-  letter-spacing: var(--sdd-title-letter-spacing);
-  font-kerning: var(--sdd-title-kerning);
-  font-optical-sizing: none;
-}
-*/
-
-/* Make Inter more palatable by going thin: */
-.VPHero .tagline {
+/* Lighter weight for taglines that use the body font. */
+.VPHero .tagline:not(.tagline--brand) {
   font-weight: 300;
 }

@@ -5,13 +5,15 @@ layout: home
 hero:
   name: "Structured Design Documents"
   carousel:
-    intervalSeconds: 1
+    font: body # Use brand for Absans, body for Inter
+    intervalSeconds: 5
     transitionSeconds: 0.5
+    glowSeconds: 1
     items:
       - Semantically Defined Structural Design for Better Products
-      - Product design knowledge as a reusable resource for software creation
-      - Product design knowledge as a reusable, interoperable resource for software creation
-      - Product design knowledge as a reusable, interoperable and continuously evolving resource for software creation
+      - Product design knowledge as a *reusable* resource for software creation
+      - Product design knowledge as a reusable, *interoperable* resource for software creation
+      - Product design knowledge as a reusable, interoperable and *continuously evolving* resource for software creation
   actions:
     - theme: brand
       text:  Example

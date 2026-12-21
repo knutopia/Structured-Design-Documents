@@ -119,7 +119,11 @@ router.onAfterRouteChange = () => {
   >
     <template #home-hero-info-after>
       <div v-if="hasCarousel" ref="carouselPosition">
-        <TaglineCarousel :items="carousel.items" :interval-seconds="carousel.intervalSeconds" />
+        <TaglineCarousel
+          :items="carousel.items"
+          :interval-seconds="carousel.intervalSeconds"
+          :font="carousel.font"
+        />
       </div>
     </template>
     <template #layout-top>

@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 const props = defineProps<{
   items: string[]
   intervalSeconds?: number
+  font?: 'body' | 'brand'
 }>()
 
 const activeIndex = ref(0)
@@ -85,7 +86,7 @@ function select(index: number) {
         v-for="(item, index) in items"
         :key="index"
         class="tagline"
-        :class="{ active: index === activeIndex }"
+        :class="{ active: index === activeIndex, 'tagline--brand': font === 'brand' }"
         :aria-hidden="index !== activeIndex"
       >{{ item }}</p>
       <button
