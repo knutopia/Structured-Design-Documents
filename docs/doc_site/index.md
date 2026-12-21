@@ -5,7 +5,7 @@ layout: home
 hero:
   name: "Structured Design Documents"
   carousel:
-    intervalSeconds: 4
+    intervalSeconds: 1
     transitionSeconds: 0.5
     items:
       - Semantically Defined Structural Design for Better Products
@@ -29,7 +29,7 @@ features:
   - title: Simple Markup, Rendered Diagrams
     details: Easy to read, easy to write, validated and rendered to diagrams as output
   - title: Talk About Design
-    details: Do focused structural design work with an LLM
+    details: Do focused structural design work with an LLM without burying the structure in code
 ---
 
 SDD *(Structured Design Documents)* is a compact language for describing software product design as a structured map. SDD is easy to read and write, for people and for LLMs.

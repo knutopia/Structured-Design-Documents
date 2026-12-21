@@ -2,7 +2,7 @@
 // for https://github.com/BadgerHobbs/vitepress-plugin-lightbox
 
 import DefaultTheme from "vitepress/theme";
-import { onMounted, onUnmounted, nextTick, reactive, provide, watch } from "vue";
+import { computed, onMounted, onUnmounted, nextTick, reactive, ref, provide, watch } from "vue";
 import { useRouter, useData } from "vitepress";
 import mediumZoom from "medium-zoom";
 import { useOutlineNavigationTransition } from "./components/useOutlineNavigationTransition";
@@ -20,6 +20,46 @@ provide(topicCarouselKey, topicSelection);
 watch(() => [page.value.relativePath, frontmatter.value.topicCarouselTopics], () => {
   topicSelection.reset(frontmatter.value.topicCarouselTopics ?? []);
 }, { immediate: true, flush: 'sync' });
+
+const carousel = computed(() => frontmatter.value.hero?.carousel);
+const hasCarousel = computed(() => carousel.value?.items?.length > 0);
+const carouselFadeDuration = computed(() => {
+  const seconds = carousel.value?.transitionSeconds;
+  return typeof seconds === "number" && Number.isFinite(seconds) && seconds >= 0 ? `${seconds}s` : "0.25s";
+});
+const lockupFollowsCarousel = computed(() =>
+  page.value.relativePath === "index.md" && frontmatter.value.layout === "home" && hasCarousel.value
+);
+const carouselPosition = ref(null);
+const lockupVisible = ref(false);
+
+watch([carouselPosition, lockupFollowsCarousel], ([element, followsCarousel], _, onCleanup) => {
+  if (!element || !followsCarousel) {
+    lockupVisible.value = false;
+    return;
+  }
+
+  const navbar = element.closest(".Layout")?.querySelector(".VPNavBar");
+  const hero = element.closest(".VPHomeHero");
+  const updateLockup = () => {
+    const navbarBottom = Math.max(0, navbar?.getBoundingClientRect().bottom ?? 0);
+    lockupVisible.value = element.getBoundingClientRect().top <= navbarBottom;
+  };
+
+  updateLockup();
+  window.addEventListener("scroll", updateLockup, { passive: true });
+  window.addEventListener("resize", updateLockup, { passive: true });
+
+  const resizeObserver = new ResizeObserver(updateLockup);
+  if (hero) resizeObserver.observe(hero);
+  if (navbar) resizeObserver.observe(navbar);
+
+  onCleanup(() => {
+    window.removeEventListener("scroll", updateLockup);
+    window.removeEventListener("resize", updateLockup);
+    resizeObserver.disconnect();
+  });
+}, { flush: "post" });
 
 let zoom;
 let observer;
@@ -70,14 +110,17 @@ router.onAfterRouteChange = () => {
 </script>
 
 <template>
-  <Layout>
+  <Layout
+    :class="{
+      'home-carousel-lockup': lockupFollowsCarousel,
+      'home-carousel-lockup-hidden': lockupFollowsCarousel && !lockupVisible,
+    }"
+    :style="hasCarousel ? { '--carousel-fade-duration': carouselFadeDuration } : undefined"
+  >
     <template #home-hero-info-after>
-      <TaglineCarousel
-        v-if="frontmatter.hero?.carousel?.items?.length"
-        :items="frontmatter.hero.carousel.items"
-        :interval-seconds="frontmatter.hero.carousel.intervalSeconds"
-        :transition-seconds="frontmatter.hero.carousel.transitionSeconds"
-      />
+      <div v-if="hasCarousel" ref="carouselPosition">
+        <TaglineCarousel :items="carousel.items" :interval-seconds="carousel.intervalSeconds" />
+      </div>
     </template>
     <template #layout-top>
       <TopicNavigation v-if="frontmatter.topicCarousel" mobile />
@@ -89,6 +132,21 @@ router.onAfterRouteChange = () => {
 </template>
 
 <style>
+.home-carousel-lockup .VPNavBarTitle > a.title {
+  transition: none;
+}
+
+.home-carousel-lockup-hidden .VPNavBarTitle > a.title {
+  visibility: hidden;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-carousel-lockup .VPNavBarTitle > a.title {
+    transition: opacity var(--carousel-fade-duration) ease;
+  }
+}
+
 .medium-zoom-overlay {
   backdrop-filter: blur(5rem);
 }

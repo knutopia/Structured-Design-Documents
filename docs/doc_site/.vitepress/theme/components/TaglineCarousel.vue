@@ -4,41 +4,35 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 const props = defineProps<{
   items: string[]
   intervalSeconds?: number
-  transitionSeconds?: number
 }>()
 
 const activeIndex = ref(0)
-const playing = ref(false)
-const hovered = ref(false)
+const autoplayEnabled = ref(false)
+const hoverPaused = ref(false)
 const hasMultipleItems = computed(() => props.items.length > 1)
+const isPlaying = computed(() => hasMultipleItems.value && autoplayEnabled.value && !hoverPaused.value)
 const intervalMs = computed(() => {
   const seconds = props.intervalSeconds ?? 5
   return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 5000
 })
-const transitionSeconds = computed(() => {
-  const seconds = props.transitionSeconds
-  return typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0 ? seconds : 0.25
-})
 
 watch(() => props.items, () => { activeIndex.value = 0 })
-watch([playing, hovered, hasMultipleItems, intervalMs], ([isPlaying, isHovered, canRotate, delay], _, onCleanup) => {
-  if (!isPlaying || isHovered || !canRotate) return
+watch([isPlaying, intervalMs], ([running, delay], _, onCleanup) => {
+  if (!running) return
 
-  const timer = window.setInterval(() => {
-    activeIndex.value = (activeIndex.value + 1) % props.items.length
-  }, delay)
+  const timer = window.setInterval(advance, delay)
   onCleanup(() => window.clearInterval(timer))
 })
 
 let motionPreference: MediaQueryList | undefined
 
 function updateMotionPreference(event: MediaQueryListEvent) {
-  if (event.matches) playing.value = false
+  if (event.matches) autoplayEnabled.value = false
 }
 
 onMounted(() => {
   motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
-  playing.value = !motionPreference.matches
+  autoplayEnabled.value = !motionPreference.matches
   motionPreference.addEventListener('change', updateMotionPreference)
 })
 
@@ -46,13 +40,32 @@ onUnmounted(() => motionPreference?.removeEventListener('change', updateMotionPr
 
 function pauseOnKeyboardFocus(event: FocusEvent) {
   if (event.target instanceof HTMLElement && event.target.matches(':focus-visible')) {
-    playing.value = false
+    autoplayEnabled.value = false
   }
+}
+
+function updateHoverPause(event: PointerEvent) {
+  if (event.pointerType === 'mouse') {
+    hoverPaused.value = event.type === 'pointerenter'
+  }
+}
+
+function togglePlayback() {
+  autoplayEnabled.value = !isPlaying.value
+  hoverPaused.value = false
+}
+
+function advance() {
+  activeIndex.value = (activeIndex.value + 1) % props.items.length
+}
+
+function advanceWhilePaused() {
+  if (!isPlaying.value) advance()
 }
 
 function select(index: number) {
   activeIndex.value = index
-  playing.value = false
+  autoplayEnabled.value = false
 }
 </script>
 
@@ -60,12 +73,14 @@ function select(index: number) {
   <div
     role="group"
     aria-label="Taglines"
-    :style="{ '--fade-duration': `${transitionSeconds}s` }"
-    @mouseenter="hovered = true"
-    @mouseleave="hovered = false"
     @focusin="pauseOnKeyboardFocus"
   >
-    <div class="taglines" :aria-live="playing ? 'off' : 'polite'">
+    <div
+      class="taglines"
+      :aria-live="isPlaying ? 'off' : 'polite'"
+      @pointerenter="updateHoverPause"
+      @pointerleave="updateHoverPause"
+    >
       <p
         v-for="(item, index) in items"
         :key="index"
@@ -73,15 +88,23 @@ function select(index: number) {
         :class="{ active: index === activeIndex }"
         :aria-hidden="index !== activeIndex"
       >{{ item }}</p>
+      <button
+        v-if="hasMultipleItems"
+        type="button"
+        class="advance"
+        aria-label="Show next tagline"
+        :aria-disabled="isPlaying"
+        @click="advanceWhilePaused"
+      ></button>
     </div>
     <div v-if="hasMultipleItems" class="controls">
       <button
         type="button"
         class="playback"
-        :aria-label="playing ? 'Pause tagline rotation' : 'Play tagline rotation'"
-        @click="playing = !playing"
+        :aria-label="isPlaying ? 'Pause tagline rotation' : 'Play tagline rotation'"
+        @click="togglePlayback"
       >
-        <span class="fa-solid" :class="playing ? 'fa-pause' : 'fa-play'" aria-hidden="true"></span>
+        <span class="fa-solid" :class="isPlaying ? 'fa-pause' : 'fa-play'" aria-hidden="true"></span>
       </button>
       <button
         v-for="(_, index) in items"
@@ -100,15 +123,32 @@ function select(index: number) {
 .taglines {
   /* Keep the hero actions in place as taglines of different lengths rotate. */
   display: grid;
+  position: relative;
+}
+
+.advance {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+}
+
+.advance[aria-disabled='false'] {
+  cursor: pointer;
 }
 
 .tagline {
   grid-area: 1 / 1;
   visibility: hidden;
   opacity: 0;
+/*
   padding-top: 8px;
   font-size: 18px;
   line-height: 28px;
+*/
+  padding-top: 8px;
+  font-size: 32px;
+  line-height: 40px;
+
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--vp-c-text-2);
@@ -121,7 +161,7 @@ function select(index: number) {
 
 @media (prefers-reduced-motion: no-preference) {
   .tagline {
-    transition: opacity var(--fade-duration) ease, visibility 0s var(--fade-duration);
+    transition: opacity var(--carousel-fade-duration) ease, visibility 0s var(--carousel-fade-duration);
   }
 
   .tagline.active {
@@ -131,16 +171,26 @@ function select(index: number) {
 
 @media (min-width: 640px) {
   .tagline {
+/*
     padding-top: 12px;
     font-size: 20px;
     line-height: 32px;
+*/
+    padding-top: 12px;
+    font-size: 48px;
+    line-height: 48px;
   }
 }
 
 @media (min-width: 960px) {
   .tagline {
+/*
     font-size: 24px;
     line-height: 36px;
+*/
+    font-size: 56px;
+    line-height: 64px;
+
   }
 }
 
@@ -161,7 +211,8 @@ function select(index: number) {
   color: var(--vp-c-text-1);
 }
 
-.controls button:focus-visible {
+.controls button:focus-visible,
+.advance:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
   outline-offset: 2px;
 }

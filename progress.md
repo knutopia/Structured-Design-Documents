@@ -32,6 +32,8 @@ z
 ## Mon 12-21
 
 - Homepage edits: carousel
+- Noodling on strategic potential start
+- Improved carousel
 
 ## Sat 12-12
 
