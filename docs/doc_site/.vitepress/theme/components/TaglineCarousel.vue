@@ -30,11 +30,11 @@ const intervalMs = computed(() => {
 })
 
 watch(() => props.items, () => { activeIndex.value = 0 })
-watch([isPlaying, intervalMs], ([running, delay], _, onCleanup) => {
+watch([isPlaying, intervalMs, activeIndex], ([running, delay], _, onCleanup) => {
   if (!running) return
 
-  const timer = window.setInterval(advance, delay)
-  onCleanup(() => window.clearInterval(timer))
+  const timer = window.setTimeout(advance, delay)
+  onCleanup(() => window.clearTimeout(timer))
 })
 
 let motionPreference: MediaQueryList | undefined
@@ -114,7 +114,12 @@ function select(index: number) {
         @click="advanceWhilePaused"
       ></button>
     </div>
-    <div v-if="hasMultipleItems" class="controls">
+    <div
+      v-if="hasMultipleItems"
+      class="controls"
+      :class="{ 'controls--playing': isPlaying }"
+      :style="{ '--tagline-interval': `${intervalMs}ms` }"
+    >
       <button
         type="button"
         class="playback"
@@ -131,7 +136,9 @@ function select(index: number) {
         :aria-label="`Show tagline ${index + 1} of ${items.length}`"
         :aria-current="index === activeIndex ? 'true' : undefined"
         @click="select(index)"
-      ></button>
+      >
+        <span :key="intervalMs" class="dot-indicator" aria-hidden="true"></span>
+      </button>
     </div>
   </div>
 </template>
@@ -268,15 +275,35 @@ function select(index: number) {
   font-size: 14px;
 }
 
-.dot::before {
-  content: '';
+.dot-indicator {
   width: 8px;
   height: 8px;
   border: 1px solid currentColor;
   border-radius: 50%;
 }
 
-.dot[aria-current]::before {
+.dot[aria-current] .dot-indicator {
   background: currentColor;
+}
+
+@property --tagline-dot-progress {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .controls--playing .dot[aria-current] .dot-indicator {
+    background: conic-gradient(
+      color-mix(in srgb, currentColor 60%, transparent) var(--tagline-dot-progress),
+      color-mix(in srgb, currentColor 15%, transparent) var(--tagline-dot-progress)
+    );
+    animation: tagline-dot-fill var(--tagline-interval) linear forwards;
+  }
+
+  @keyframes tagline-dot-fill {
+    from { --tagline-dot-progress: 0deg; }
+    to { --tagline-dot-progress: 360deg; }
+  }
 }
 </style>

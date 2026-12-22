@@ -35,6 +35,7 @@ z
 - Noodling on strategic potential start
 - Improved carousel
 - Glow in carousel
+- Progress indicator for carousel
 
 ## Sat 12-12
 
