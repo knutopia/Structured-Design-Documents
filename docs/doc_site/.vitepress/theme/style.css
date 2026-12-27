@@ -1,3 +1,21 @@
+.VPNavBarExtra .social-links-list {
+  flex: 1;
+  /* Match the Appearance row's label inset and switch overhang. */
+  margin-inline: 0 -2px;
+}
+
+.VPNavBarExtra .VPSocialLink:has(.vpi-social-github) {
+  flex: 1;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.VPNavBarExtra .VPSocialLink:has(.vpi-social-github)::before {
+  content: attr(aria-label);
+}
+
 /*
  * Scroll the VitePress-generated syntax-highlighted code block immediately
  * following a <div class="source-scroll"></div> marker. A blank line must

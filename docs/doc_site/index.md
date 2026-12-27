@@ -16,14 +16,14 @@ hero:
       - Product design knowledge as a reusable, interoperable and *continuously evolving* resource for software creation
   actions:
     - theme: brand
+      text: Impact
+      link: 'strategic_potential/'
+    - theme: brand
       text:  Example
       link:  '#example-small-app'
     - theme: brand
       text: Repo
       link: https://github.com/knutopia/Structured-Design-Documents/tree/main
-    - theme: brand
-      text: Impact
-      link: 'strategic_potential/'
 
 features:
   - title: Product Design Graph
@@ -34,9 +34,9 @@ features:
     details: Do focused structural design work with an LLM without burying the structure in code
 ---
 
-SDD *(Structured Design Documents)* is a compact language for describing software product design as a structured map. SDD is easy to read and write, for people and for LLMs.
+SDD *(Structured Design Documents)* is a compact language for describing software product design structures. SDD is easy to read and write, for people and for LLMs.
 
-SDD makes design elements and their relationships explicit, in a unified "Product Design Graph", which captures a variety of product design perspectives as a single, interconnected set of nodes. In technical terms, it is a DSL (Domain Specific Language) for authoring a structured graph of design information.
+SDD makes design elements and their relationships explicit, in a unified **Product Design Graph**, which captures a variety of product design perspectives as a single, interconnected set of nodes. In technical terms, it is a DSL (Domain Specific Language) for authoring a structured graph of design information.
 
 The project includes tools for creating SDD files, validating them, generating diagrams from them, and for making their content available to external tools. Different parts of the unified graph can be rendered as distinct diagrams: IA / Place Map, UI Contracts, Scenario Flow, Journey Map, Outcome-Opportunity Map, and Service Blueprint. See [Diagram Types](./diagram_types/).
 
@@ -50,7 +50,7 @@ The project includes tools for creating SDD files, validating them, generating d
 
 ## Example: Small App <Badge type="info" text="Simple Profile" vertical="top" />
 
-Here is a small SDD example showing a dashboard, a project area, and a few linked places and view states. From this source file, an Information Architecture / Place Map and a UI Contracts diagram are generated.
+Here is a small SDD example showing a dashboard, a project area, and a few linked places and view states. The Information Architecture / Place Map diagram and the UI Contracts diagram are generated from the nodes and their relationships in the source file.
 
 ::::tabs
 === Information Architecture

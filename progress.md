@@ -29,6 +29,10 @@ z
 -a style that shows node type for all nodes
 -a way to clearly differentiate soft-hierarchy vs true-peer for sibling node rendering
 
+## Sun 12-27
+
+- Weak templates exploration
+
 ## Mon 12-21
 
 - Homepage edits: carousel
