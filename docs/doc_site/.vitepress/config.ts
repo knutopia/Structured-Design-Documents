@@ -106,6 +106,7 @@ export default defineConfig({
     socialLinks: [
       {
         icon: 'github',
+        ariaLabel: 'GitHub Repo',
         link: 'https://github.com/knutopia/Structured-Design-Documents'
       }
     ]
